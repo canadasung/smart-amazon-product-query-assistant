@@ -30,6 +30,7 @@ dependencies:
       - nltk                   # stopwords / tokenization for BM25 preprocessing
 
       # --- LLM + RAG (Milestone 2 onward) ---
+      - langchain-core         # Document class, imported directly by our code
       - langchain
       - langchain-community
       - langchain-groq         # ChatGroq: llama-3.3-70b-versatile
