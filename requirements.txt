@@ -1,0 +1,32 @@
+# pip / uv alternative to environment.yml (see README for conda instructions).
+# Requires Python 3.12.
+
+# --- core ---
+numpy
+pandas
+pyarrow
+duckdb                 # streams the large raw .jsonl files without loading them into RAM
+
+# --- retrieval ---
+rank-bm25              # BM25 keyword retrieval
+sentence-transformers  # all-MiniLM-L6-v2 embeddings (pulls in torch + transformers)
+faiss-cpu              # vector index for semantic search
+nltk                   # stopwords / tokenization for BM25 preprocessing
+
+# --- LLM + RAG (Milestone 2 onward) ---
+langchain
+langchain-community
+langchain-groq         # ChatGroq: llama-3.3-70b-versatile
+langchain-huggingface
+
+# --- tools + config ---
+tavily-python          # optional web-search tool
+python-dotenv          # loads GROQ_API_KEY / TAVILY_API_KEY from .env
+
+# --- app + notebooks ---
+streamlit
+altair
+matplotlib
+ipykernel
+jupyterlab
+tqdm
