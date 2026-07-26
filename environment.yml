@@ -34,11 +34,11 @@ dependencies:
       - torch                  # imported directly by semantic.resolve_device
       - nltk                   # stopwords / tokenization for BM25 preprocessing
 
-      # --- LLM + RAG (Milestone 2 onward, not imported yet) ---
-      - langchain-core         # Document class, if we adopt the LangChain retrievers
+      # --- LLM + RAG (Milestone 2) ---
+      - langchain-core         # Document class, if we adopt LangChain retrievers
       - langchain
-      - langchain-community
       - langchain-groq         # ChatGroq: llama-3.3-70b-versatile
+      - langchain-ollama       # ChatOllama: local models, no key or quota
       - langchain-huggingface
 
       # --- tools + config ---
