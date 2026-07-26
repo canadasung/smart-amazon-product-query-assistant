@@ -30,6 +30,7 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from bm25 import BM25Search  # noqa: E402
+from hybrid import HybridSearch  # noqa: E402
 from semantic import SemanticSearch  # noqa: E402
 from utils import DATA_DIR, PRODUCTS_FILE, read_manifest  # noqa: E402
 
@@ -78,6 +79,25 @@ def load_bm25():
         A ready-to-search index.
     """
     return BM25Search.load()
+
+
+@st.cache_resource(show_spinner=False)
+def load_hybrid(method, alpha):
+    """Load the hybrid retriever, reusing the two cached sub-retrievers.
+
+    Parameters
+    ----------
+    method : {"rrf", "weighted"}
+        Fusion strategy.
+    alpha : float
+        BM25 weight, used only by the weighted method.
+
+    Returns
+    -------
+    HybridSearch
+        A ready-to-search retriever.
+    """
+    return HybridSearch(load_bm25(), load_semantic(), method=method, alpha=alpha)
 
 
 @st.cache_resource(show_spinner=False)
@@ -219,7 +239,9 @@ def render_result(rank, row, mode, query, documents):
         with right:
             # BM25 scores are unbounded and corpus-relative; cosine is [-1, 1].
             # Labelled with the retriever so the two are never compared directly.
-            st.metric("BM25" if mode == "BM25" else "cosine", f"{row['score']:.3f}")
+            label = {"BM25": "BM25", "Semantic": "cosine"}.get(mode, "fused")
+            digits = 5 if mode == "Hybrid" else 3
+            st.metric(label, f"{row['score']:.{digits}f}")
             yes, no = st.columns(2)
             if yes.button("Yes", key=f"y{rank}{asin}", help="Relevant"):
                 record_feedback(query, mode, asin, "relevant")
@@ -260,12 +282,34 @@ def main():
         st.header("Search settings")
         mode = st.radio(
             "Retriever",
-            ["BM25", "Semantic"],
+            ["BM25", "Semantic", "Hybrid"],
             help=(
-                "BM25 matches words. Semantic matches meaning. They fail "
-                "differently, which is why both exist."
+                "BM25 matches words. Semantic matches meaning. Hybrid fuses "
+                "both, favouring documents they agree on."
             ),
         )
+
+        fusion, alpha = "rrf", 0.5
+        if mode == "Hybrid":
+            fusion = st.selectbox(
+                "Fusion",
+                ["rrf", "weighted"],
+                help=(
+                    "RRF uses ranks only, so the two score scales never have to "
+                    "be reconciled. Weighted min-max normalizes both, keeping "
+                    "score magnitude but exposed to outliers."
+                ),
+            )
+            if fusion == "weighted":
+                alpha = st.slider(
+                    "BM25 weight",
+                    0.0,
+                    1.0,
+                    0.5,
+                    0.05,
+                    help="0 is pure semantic, 1 is pure BM25.",
+                )
+
         top_k = st.slider("Results", 1, 20, 5)
 
         st.divider()
@@ -301,7 +345,12 @@ def main():
 
     try:
         with st.spinner(f"Loading the {mode} index (first run takes a moment)..."):
-            retriever = load_bm25() if mode == "BM25" else load_semantic()
+            if mode == "BM25":
+                retriever = load_bm25()
+            elif mode == "Semantic":
+                retriever = load_semantic()
+            else:
+                retriever = load_hybrid(fusion, alpha)
     except RuntimeError as exc:
         st.error(
             f"{exc}\n\nRebuild the index:\n\n```bash\npython src/bm25.py\n"
@@ -309,7 +358,7 @@ def main():
         )
         st.stop()
     except FileNotFoundError:
-        script = "bm25" if mode == "BM25" else "semantic"
+        script = "bm25" if mode == "BM25" else "semantic"  # hybrid needs both
         st.error(
             f"The {mode} index has not been built. Run:\n\n"
             f"```bash\npython src/{script}.py\n```"
