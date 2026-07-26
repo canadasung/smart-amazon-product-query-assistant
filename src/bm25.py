@@ -1,12 +1,12 @@
-"""BM25 keyword retrieval over the Appliances product corpus.
+"""BM25 keyword retrieval over the combined product corpus.
 
 One document is one product, identified by ``parent_asin``. Searches return
 ``(parent_asin, score)`` pairs rather than corpus positions, so callers never
 depend on row ordering staying in sync across retrievers.
 
 Persistence stores the tokenized corpus as Parquet and rebuilds the BM25 index
-on load. Rebuilding costs about one second for 94k documents, which is not worth
-the version fragility and arbitrary-code-execution risk of pickling the index.
+on load, which is cheap relative to reading the corpus back and avoids the
+version fragility and arbitrary-code-execution risk of pickling the index.
 
 Build the index from the command line:
 
@@ -21,7 +21,15 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from rank_bm25 import BM25Okapi
 
-from utils import PRODUCTS_FILE, TOKENIZED_CORPUS_FILE, tokenize
+from utils import (
+    PRODUCTS_FILE,
+    TOKENIZED_CORPUS_FILE,
+    check_fingerprint,
+    corpus_fingerprint,
+    tokenize,
+)
+
+FINGERPRINT_KEY = b"corpus_fingerprint"
 
 
 class BM25Search:
@@ -136,12 +144,18 @@ class BM25Search:
         -----
         The BM25 index itself is not stored. :meth:`load` rebuilds it, which
         avoids pickle entirely.
+
+        The corpus fingerprint is embedded in the Parquet schema metadata so
+        :meth:`load` can refuse an index built from a different category set.
         """
         table = pa.table(
             {
                 "doc_id": pa.array(self.doc_ids.tolist(), type=pa.string()),
                 "tokens": pa.array(self.tokenized_corpus, type=pa.list_(pa.string())),
             }
+        )
+        table = table.replace_schema_metadata(
+            {FINGERPRINT_KEY: (corpus_fingerprint() or "").encode()}
         )
         pq.write_table(table, path, compression="zstd")
 
@@ -160,8 +174,16 @@ class BM25Search:
         -------
         BM25Search
             A ready-to-search index.
+
+        Raises
+        ------
+        RuntimeError
+            If the saved index was built from a different corpus than the one
+            currently described by ``corpus_manifest.json``.
         """
         table = pq.read_table(path)
+        stored = (table.schema.metadata or {}).get(FINGERPRINT_KEY, b"").decode()
+        check_fingerprint(stored or None, f"BM25 index ({path})")
         return cls(
             table["doc_id"].to_pylist(),
             table["tokens"].to_pylist(),

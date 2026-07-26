@@ -6,6 +6,7 @@ two must be produced by the same function. Tokenizing them differently degrades
 retrieval silently, with no error raised.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -17,13 +18,191 @@ DATA_DIR = REPO_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 
-CATEGORY = "Appliances"
+# --- categories ------------------------------------------------------------
+# The corpus is the union of these Amazon Reviews 2023 categories. Override per
+# run with `--categories`, for example:
+#     python src/download_data.py --categories Appliances
+#     python src/download_data.py --categories Software Video_Games
+# Names must match the dataset's file naming, using underscores. See
+# https://amazon-reviews-2023.github.io/ for the full list of 33 categories.
+CATEGORIES = ["Appliances", "Video_Games"]
 
-PRODUCTS_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_products.parquet"
-MERGED_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_merged.parquet"
-TOKENIZED_CORPUS_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_tokenized_corpus.parquet"
-FAISS_INDEX_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_faiss.index"
-FAISS_DOC_IDS_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_faiss_doc_ids.parquet"
+BASE_URL = "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw"
+
+# --- per-category intermediates --------------------------------------------
+# Cached independently per category, so adding a category re-downloads and
+# re-merges only the new one.
+
+
+def reviews_url(category):
+    """Return the remote review file URL for a category.
+
+    Parameters
+    ----------
+    category : str
+        Dataset category name, for example ``"Video_Games"``.
+
+    Returns
+    -------
+    str
+        URL of the gzipped review JSONL.
+    """
+    return f"{BASE_URL}/review_categories/{category}.jsonl.gz"
+
+
+def meta_url(category):
+    """Return the remote metadata file URL for a category.
+
+    Parameters
+    ----------
+    category : str
+        Dataset category name.
+
+    Returns
+    -------
+    str
+        URL of the gzipped metadata JSONL.
+    """
+    return f"{BASE_URL}/meta_categories/meta_{category}.jsonl.gz"
+
+
+def reviews_jsonl(category):
+    """Return the local path for a category's downloaded review JSONL."""
+    return RAW_DATA_DIR / f"{category}.jsonl.gz"
+
+
+def meta_jsonl(category):
+    """Return the local path for a category's downloaded metadata JSONL."""
+    return RAW_DATA_DIR / f"meta_{category}.jsonl.gz"
+
+
+def reviews_parquet(category):
+    """Return the local path for a category's column-pruned review Parquet."""
+    return RAW_DATA_DIR / f"{category}_reviews_raw.parquet"
+
+
+def meta_parquet(category):
+    """Return the local path for a category's column-pruned metadata Parquet."""
+    return RAW_DATA_DIR / f"{category}_meta_raw.parquet"
+
+
+def merged_parquet(category):
+    """Return the local path for a category's review-grain merged Parquet."""
+    return PROCESSED_DATA_DIR / f"{category}_merged.parquet"
+
+
+# --- combined artifacts ----------------------------------------------------
+# Built from all categories at once. No category prefix, because their contents
+# depend on the whole CATEGORIES list rather than any single category.
+PRODUCTS_FILE = PROCESSED_DATA_DIR / "products.parquet"
+TOKENIZED_CORPUS_FILE = PROCESSED_DATA_DIR / "tokenized_corpus.parquet"
+FAISS_INDEX_FILE = PROCESSED_DATA_DIR / "faiss.index"
+FAISS_DOC_IDS_FILE = PROCESSED_DATA_DIR / "faiss_doc_ids.parquet"
+MANIFEST_FILE = PROCESSED_DATA_DIR / "corpus_manifest.json"
+
+
+# --- corpus manifest -------------------------------------------------------
+# Records which categories the built corpus actually contains. Indexes compare
+# their stored fingerprint against it on load, so a corpus rebuilt with a
+# different category list cannot be silently searched through a stale index.
+
+
+def write_manifest(categories, n_products, n_reviews, limit=None, path=MANIFEST_FILE):
+    """Record what the built corpus contains.
+
+    Parameters
+    ----------
+    categories : sequence of str
+        Categories included in the corpus.
+    n_products : int
+        Number of product documents.
+    n_reviews : int
+        Number of review rows the products were aggregated from.
+    limit : int or None, optional
+        Per-category product cap used, if any. ``None`` means no cap.
+    path : pathlib.Path, optional
+        Destination JSON file.
+
+    Returns
+    -------
+    dict
+        The manifest that was written.
+    """
+    manifest = {
+        "categories": sorted(categories),
+        "n_products": int(n_products),
+        "n_reviews": int(n_reviews),
+        "limit": limit,
+        "embedding_model": EMBEDDING_MODEL,
+    }
+    Path(path).write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+
+def read_manifest(path=MANIFEST_FILE):
+    """Load the corpus manifest.
+
+    Parameters
+    ----------
+    path : pathlib.Path, optional
+        Manifest JSON file.
+
+    Returns
+    -------
+    dict or None
+        The manifest, or None if it does not exist.
+    """
+    path = Path(path)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def corpus_fingerprint(manifest=None):
+    """Summarize a corpus as a short string for staleness comparison.
+
+    Parameters
+    ----------
+    manifest : dict or None, optional
+        A manifest. When None, the on-disk manifest is read.
+
+    Returns
+    -------
+    str or None
+        ``"cat1+cat2@n_products"``, or None if no manifest exists.
+    """
+    manifest = manifest if manifest is not None else read_manifest()
+    if manifest is None:
+        return None
+    return f"{'+'.join(manifest['categories'])}@{manifest['n_products']}"
+
+
+def check_fingerprint(stored, what):
+    """Raise if an index was built from a different corpus than the current one.
+
+    Parameters
+    ----------
+    stored : str or None
+        Fingerprint recorded when the index was saved.
+    what : str
+        Human-readable index name, used in the error message.
+
+    Raises
+    ------
+    RuntimeError
+        If the stored fingerprint does not match the current corpus manifest.
+
+    Notes
+    -----
+    Missing fingerprints on either side are tolerated with no error, so indexes
+    built before manifests existed still load.
+    """
+    current = corpus_fingerprint()
+    if stored is None or current is None or stored == current:
+        return
+    raise RuntimeError(
+        f"{what} was built from corpus '{stored}' but the current corpus is "
+        f"'{current}'. Rebuild the index, or restore the matching corpus."
+    )
+
 
 # --- embeddings ------------------------------------------------------------
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"

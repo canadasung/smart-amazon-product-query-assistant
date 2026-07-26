@@ -1,4 +1,4 @@
-"""Semantic retrieval over the Appliances product corpus.
+"""Semantic retrieval over the combined product corpus.
 
 Embeds each product document with ``all-MiniLM-L6-v2`` and indexes the vectors
 in FAISS. Vectors are L2-normalized and stored in an ``IndexFlatIP``, so inner
@@ -34,7 +34,11 @@ from utils import (  # noqa: E402
     FAISS_DOC_IDS_FILE,
     FAISS_INDEX_FILE,
     PRODUCTS_FILE,
+    check_fingerprint,
+    corpus_fingerprint,
 )
+
+FINGERPRINT_KEY = b"corpus_fingerprint"
 
 
 def resolve_device(device=None):
@@ -226,6 +230,9 @@ class SemanticSearch:
         ``faiss_pos`` is stored explicitly rather than relying on Parquet row
         order, so a reordered file cannot silently map vectors to the wrong
         products.
+
+        The corpus fingerprint rides along in the Parquet schema metadata so
+        :meth:`load` can refuse an index built from a different category set.
         """
         faiss.write_index(self.index, str(index_path))
         table = pa.table(
@@ -233,6 +240,9 @@ class SemanticSearch:
                 "faiss_pos": pa.array(range(len(self.doc_ids)), type=pa.int64()),
                 "doc_id": pa.array(self.doc_ids.tolist(), type=pa.string()),
             }
+        )
+        table = table.replace_schema_metadata(
+            {FINGERPRINT_KEY: (corpus_fingerprint() or "").encode()}
         )
         pq.write_table(table, ids_path, compression="zstd")
 
@@ -253,7 +263,18 @@ class SemanticSearch:
         -------
         SemanticSearch
             A ready-to-search index.
+
+        Raises
+        ------
+        RuntimeError
+            If the saved index was built from a different corpus than the one
+            currently described by ``corpus_manifest.json``.
         """
+        stored = (
+            (pq.read_schema(ids_path).metadata or {}).get(FINGERPRINT_KEY, b"").decode()
+        )
+        check_fingerprint(stored or None, f"FAISS index ({index_path})")
+
         index = faiss.read_index(str(index_path))
         df = pd.read_parquet(ids_path).sort_values("faiss_pos")
         return cls(df["doc_id"].tolist(), index, **kwargs)
