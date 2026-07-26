@@ -1,15 +1,30 @@
-"""Streamlit app for the Amazon product retrieval system.
+"""Streamlit app for the Amazon product retrieval and RAG system.
 
-Milestone 1 scope: BM25 and semantic search side by side, no LLM. A hybrid mode
-is added in Milestone 2.
+Two tabs:
+
+``Search (retrieval only)``
+    Milestone 1. Ranked products from BM25, semantic, or hybrid retrieval, with
+    category and price filters. No LLM involved.
+
+``RAG (ask a question)``
+    Milestone 2. The retriever finds candidates, then a model reads their
+    reviews and applies constraints retrieval cannot enforce, such as price or
+    platform. The answer appears above the exact sources it was given.
+
+Generation is gated behind a form submit. Streamlit runs the body of every tab
+on every interaction, so an ungated LLM call would fire whenever any widget
+changed and exhaust the daily API budget within minutes.
 
 Run from the repo root:
 
     streamlit run app/app.py
 
-Both indexes must be built first:
+The corpus and both indexes must exist first:
 
     python src/download_data.py && python src/bm25.py && python src/semantic.py
+
+The RAG tab additionally needs GROQ_API_KEY in .env (see .env.example), or a
+local model selected from the Model dropdown.
 """
 
 import sys
@@ -31,8 +46,17 @@ import streamlit as st  # noqa: E402
 
 from bm25 import BM25Search  # noqa: E402
 from hybrid import HybridSearch  # noqa: E402
+from prompts import PROMPTS  # noqa: E402
+from rag_pipeline import RAGPipeline  # noqa: E402
 from semantic import SemanticSearch  # noqa: E402
-from utils import DATA_DIR, PRODUCTS_FILE, read_manifest  # noqa: E402
+from utils import (  # noqa: E402
+    DATA_DIR,
+    LLM_COMPARISON_MODEL,
+    LLM_LOCAL_MODEL,
+    LLM_MODEL,
+    PRODUCTS_FILE,
+    read_manifest,
+)
 
 FEEDBACK_FILE = DATA_DIR / "feedback.csv"
 
@@ -110,6 +134,44 @@ def load_semantic():
         A ready-to-search index.
     """
     return SemanticSearch.load()
+
+
+@st.cache_resource(show_spinner=False)
+def load_rag_pipeline(retriever_name, model, prompt_name):
+    """Build a RAG pipeline, reusing the already-cached retrievers.
+
+    Parameters
+    ----------
+    retriever_name : {"bm25", "semantic", "hybrid"}
+        Which retriever feeds the pipeline.
+    model : str
+        Model identifier, as for ``llm.get_llm``.
+    prompt_name : str
+        Prompt variant name.
+
+    Returns
+    -------
+    rag_pipeline.RAGPipeline
+        A ready pipeline.
+
+    Notes
+    -----
+    Constructs the retriever from the cached loaders rather than calling
+    ``RAGPipeline.load``, which would build a second copy of the BM25 index.
+    That index costs 4.1 GB of RAM, so duplicating it is not affordable.
+    """
+    retrievers = {
+        "bm25": load_bm25,
+        "semantic": load_semantic,
+        "hybrid": lambda: load_hybrid("rrf", 0.5),
+    }
+    return RAGPipeline(
+        retrievers[retriever_name](),
+        llm=None,
+        prompt=prompt_name,
+        model_name=model,
+        retriever_name=retriever_name,
+    )
 
 
 @st.cache_data(show_spinner=False)
@@ -253,31 +315,121 @@ def render_result(rank, row, mode, query, documents):
         st.caption(f"ASIN {asin}")
 
 
-# --- app -------------------------------------------------------------------
+# --- tabs ------------------------------------------------------------------
 
 
-def main():
-    """Run the Streamlit app."""
-    st.title("Amazon Product Search")
+def render_rag_tab():
+    """Render the RAG tab: a generated answer above its sources.
 
-    manifest = read_manifest()
-    if manifest is None or not PRODUCTS_FILE.exists():
-        st.error(
-            "No corpus found. Build it first:\n\n"
-            "```bash\npython src/download_data.py\n"
-            "python src/bm25.py\npython src/semantic.py\n```"
-        )
-        st.stop()
+    Notes
+    -----
+    Generation is gated behind a form submit rather than running on every
+    rerun. Streamlit executes the body of *every* tab on *every* interaction,
+    so an ungated call would fire the LLM whenever the user touched a widget or
+    switched tabs. Groq's free tier allows roughly 80 calls per day at our
+    context sizes, so that would exhaust the budget in minutes.
 
+    The result is kept in ``st.session_state`` so switching tabs redisplays the
+    answer instead of regenerating it.
+    """
     st.caption(
-        f"{manifest['n_products']:,} products from "
-        f"{manifest['n_reviews']:,} reviews  |  "
-        f"{', '.join(c.replace('_', ' ') for c in manifest['categories'])}"
+        "Retrieval finds candidate products. The model then reads their reviews "
+        "and applies constraints such as price or platform, which retrieval "
+        "alone cannot enforce."
     )
 
-    metadata = load_metadata()
-    all_categories = sorted(metadata["source_category"].unique())
+    with st.form("rag_form"):
+        question = st.text_input(
+            "Ask about products",
+            placeholder="co-op switch game for me and my 8 year old under 40 dollars",
+        )
+        left, middle, right = st.columns(3)
+        retriever_name = left.selectbox(
+            "Retriever",
+            ["hybrid", "semantic", "bm25"],
+            help="Hybrid fuses the other two and is the usual default.",
+        )
+        model = middle.selectbox(
+            "Model",
+            [LLM_MODEL, LLM_COMPARISON_MODEL, LLM_LOCAL_MODEL],
+            help=(
+                "The two Groq models share one key. The ollama: model runs "
+                "locally with no quota, but is slower and less reliably grounded."
+            ),
+        )
+        prompt_name = right.selectbox(
+            "Prompt",
+            list(PROMPTS),
+            help=(
+                "baseline is a lightly-steered control. grounded forbids "
+                "guessing missing values. concise constrains output shape."
+            ),
+        )
+        k = st.slider("Products in context", 3, 10, 5)
+        submitted = st.form_submit_button("Generate answer", type="primary")
 
+    if submitted and question.strip():
+        try:
+            with st.spinner("Retrieving, then generating..."):
+                pipeline = load_rag_pipeline(retriever_name, model, prompt_name)
+                st.session_state["rag_result"] = pipeline.answer(question, k=k)
+        except RuntimeError as exc:
+            st.error(str(exc))
+            return
+        except Exception as exc:  # noqa: BLE001 - surface any provider failure
+            st.error(
+                f"Generation failed: {type(exc).__name__}: {exc}\n\n"
+                "Check the LLM layer independently with `python src/llm.py --all`."
+            )
+            return
+
+    result = st.session_state.get("rag_result")
+    if result is None:
+        st.info(
+            "Ask a question above. Queries with constraints show the difference "
+            "best, since retrieval cannot enforce them but the model can."
+        )
+        return
+
+    st.subheader("Answer")
+    st.markdown(result.answer)
+    st.caption(
+        f"{result.retriever} retriever  |  {result.model}  |  "
+        f"{result.prompt} prompt  |  ~{result.context_chars // 4:,} token context  "
+        f"|  retrieval {result.retrieval_s}s, generation {result.generation_s}s"
+    )
+
+    st.divider()
+    st.subheader(f"Sources ({len(result.sources)} products given to the model)")
+    st.caption(
+        "Everything the model was allowed to use. Any product not listed here "
+        "would be a fabrication."
+    )
+    for rank, source in enumerate(result.sources, start=1):
+        bits = [f"`{source['source_category']}`"]
+        if pd.notna(source["avg_rating"]):
+            bits.append(f"{source['avg_rating']:.1f} / 5")
+        bits.append(
+            f"${source['price']:,.2f}"
+            if pd.notna(source["price"])
+            else "price not listed"
+        )
+        bits.append(f"score {source['score']:.3f}")
+        with st.container(border=True):
+            st.markdown(f"**{rank}. {source['product_title']}**")
+            st.caption("  |  ".join(bits) + f"  |  ASIN {source['parent_asin']}")
+
+
+def render_search_tab(metadata, all_categories):
+    """Render the Milestone 1 search tab: ranked products, no LLM.
+
+    Parameters
+    ----------
+    metadata : pandas.DataFrame
+        Lightweight product metadata.
+    all_categories : list of str
+        Categories present in the corpus.
+    """
     with st.sidebar:
         st.header("Search settings")
         mode = st.radio(
@@ -394,6 +546,38 @@ def main():
     documents = fetch_documents(tuple(results["parent_asin"]))
     for rank, (_, row) in enumerate(results.iterrows(), start=1):
         render_result(rank, row, mode, query, documents)
+
+
+# --- app -------------------------------------------------------------------
+
+
+def main():
+    """Run the Streamlit app."""
+    st.title("Amazon Product Search")
+
+    manifest = read_manifest()
+    if manifest is None or not PRODUCTS_FILE.exists():
+        st.error(
+            "No corpus found. Build it first:\n\n"
+            "```bash\npython src/download_data.py\n"
+            "python src/bm25.py\npython src/semantic.py\n```"
+        )
+        st.stop()
+
+    st.caption(
+        f"{manifest['n_products']:,} products from "
+        f"{manifest['n_reviews']:,} reviews  |  "
+        f"{', '.join(c.replace('_', ' ') for c in manifest['categories'])}"
+    )
+
+    metadata = load_metadata()
+    all_categories = sorted(metadata["source_category"].unique())
+
+    search_tab, rag_tab = st.tabs(["Search (retrieval only)", "RAG (ask a question)"])
+    with search_tab:
+        render_search_tab(metadata, all_categories)
+    with rag_tab:
+        render_rag_tab()
 
 
 if __name__ == "__main__":
