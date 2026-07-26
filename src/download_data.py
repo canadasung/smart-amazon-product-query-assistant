@@ -62,6 +62,14 @@ REVIEW_COLUMNS = (
     "verified_purchase",
 )
 
+# A document below this length carries no reviews and barely any metadata, so it
+# cannot realistically be retrieved. Used by validate_corpus as a floor.
+MIN_DOC_CHARS = 40
+
+# Rendered values that mean "absent" despite arriving as ordinary strings. Amazon
+# metadata contains all of these as literal store names and prices.
+_MISSING_STRINGS = frozenset(["nan", "none", "null", "n/a", "na"])
+
 
 def download(url, dest, force=False):
     """Download a URL to a local path, skipping if already present.
@@ -100,7 +108,7 @@ def download(url, dest, force=False):
     return dest
 
 
-def _needs_build(path, required_columns=(), force=False):
+def _needs_build(path, required_columns=(), required_types=None, force=False):
     """Decide whether a cached Parquet stage must be rebuilt.
 
     Parameters
@@ -109,6 +117,9 @@ def _needs_build(path, required_columns=(), force=False):
         Candidate cached file.
     required_columns : sequence of str, optional
         Columns the file must contain to be considered current.
+    required_types : dict of str to str, optional
+        Column name to expected Arrow type string. A column of the wrong type
+        invalidates the cache just as a missing one does.
     force : bool, optional
         Rebuild regardless. Default is False.
 
@@ -119,19 +130,31 @@ def _needs_build(path, required_columns=(), force=False):
 
     Notes
     -----
-    Checking columns rather than mere existence means a file written by an older
-    version of this script, before a column was added, is upgraded rather than
-    silently reused.
+    Checking the schema rather than mere existence means a file written by an
+    older version of this script is upgraded rather than silently reused. Types
+    matter as well as names: `price` was once written as a string, which broke
+    numeric filtering without changing any column name.
     """
     if force or not path.exists():
         return True
-    if not required_columns:
+    if not required_columns and not required_types:
         return False
-    have = set(pq.read_schema(path).names)
-    missing = set(required_columns) - have
+
+    schema = pq.read_schema(path)
+    missing = set(required_columns) - set(schema.names)
     if missing:
         print(f"    {path.name} missing {sorted(missing)}, rebuilding")
         return True
+
+    for column, expected in (required_types or {}).items():
+        if column in schema.names and not str(schema.field(column).type).startswith(
+            expected
+        ):
+            print(
+                f"    {path.name} has {column}={schema.field(column).type}, "
+                f"expected {expected}, rebuilding"
+            )
+            return True
     return False
 
 
@@ -156,10 +179,16 @@ def _field(label, value):
     ``price`` is null for about half of all products, so formatting it
     unconditionally would put ``Price: nan`` into half the documents, where it
     becomes a searchable BM25 term and misleads the LLM in Milestone 2.
+
+    Missing-ness is also checked on the rendered string, not only on the Python
+    type. Three Video Games products carry the literal string ``"nan"`` as their
+    store name, which a float-only NaN check cannot catch.
     """
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return ""
     text = str(value).strip()
+    if text.lower() in _MISSING_STRINGS:
+        return ""
     return f"{label}: {text}\n" if text else ""
 
 
@@ -288,12 +317,18 @@ def prepare_category(con, category, force=False):
     # The merged file inherits every review column via SELECT r.*, so it must be
     # invalidated whenever REVIEW_COLUMNS grows, not only when its own columns do.
     merged_cols = (*REVIEW_COLUMNS, "source_category", "product_title", "price")
-    if _needs_build(merged_parquet(category), merged_cols, force):
+    if _needs_build(merged_parquet(category), merged_cols, {"price": "double"}, force):
         print("    merging reviews with metadata")
         con.execute(f"""
             COPY (
                 SELECT r.*, '{category}' AS source_category,
-                       m.title AS product_title, m.price,
+                       m.title AS product_title,
+                       -- TRY_CAST, not CAST: Video_Games carries 36 prices like
+                       -- "from 26.97", which makes DuckDB type the whole column
+                       -- as JSON. Left alone, unioning categories degrades price
+                       -- to a string and numeric filtering stops working.
+                       -- Unparseable values become NULL, so _field omits them.
+                       TRY_CAST(m.price AS DOUBLE) AS price,
                        m.average_rating, m.main_category, m.store
                 FROM read_parquet('{reviews_parquet(category)}') r
                 LEFT JOIN read_parquet('{meta_parquet(category)}') m
@@ -369,6 +404,74 @@ def build_corpus(con, categories, limit=None):
     return products
 
 
+def validate_corpus(products, categories):
+    """Check corpus invariants before the expensive indexing stages run.
+
+    Parameters
+    ----------
+    products : pandas.DataFrame
+        The combined corpus, including ``doc_text``.
+    categories : sequence of str
+        Categories the corpus was built from.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The unchanged `products`, so this can be used inline.
+
+    Raises
+    ------
+    ValueError
+        If any invariant fails. All failures are reported together rather than
+        one at a time.
+
+    Notes
+    -----
+    Embedding this corpus costs roughly 40 minutes, so it is worth two seconds
+    to confirm it is sane first. Each check corresponds to a defect that has
+    actually occurred in this project.
+    """
+    problems = []
+
+    n_dupes = int(products["parent_asin"].duplicated().sum())
+    if n_dupes:
+        problems.append(
+            f"{n_dupes:,} duplicate parent_asin values. Retrievers key on this, "
+            f"so duplicates double-count during hybrid fusion."
+        )
+
+    empty = int((products["doc_text"].fillna("").str.len() < MIN_DOC_CHARS).sum())
+    if empty:
+        problems.append(
+            f"{empty:,} documents shorter than {MIN_DOC_CHARS} characters. "
+            f"These products are effectively unretrievable."
+        )
+
+    # `_field` renders a missing value as the literal string 'nan'. A standalone
+    # 'nan' can legitimately appear in review prose, so match the field pattern.
+    nan_fields = int(products["doc_text"].str.contains(": nan\n", regex=False).sum())
+    if nan_fields:
+        problems.append(
+            f"{nan_fields:,} documents contain a field rendered as 'nan'. "
+            f"BM25 would index it as an ordinary searchable word."
+        )
+
+    present = set(products["source_category"])
+    missing = [c for c in categories if c not in present]
+    if missing:
+        problems.append(f"no products from requested categories: {missing}")
+
+    if problems:
+        raise ValueError(
+            "Corpus validation failed:\n"
+            + "\n".join(f"  - {p}" for p in problems)
+            + "\nRefusing to write a corpus the indexes would be built from."
+        )
+
+    print(f"  validated: {len(products):,} products, no duplicate or empty documents")
+    return products
+
+
 def download_data(categories=None, limit=None, force=False):
     """Run the full ETL for the given categories.
 
@@ -397,6 +500,7 @@ def download_data(categories=None, limit=None, force=False):
 
     print("\nCombining into one corpus")
     products = build_corpus(con, categories, limit=limit)
+    validate_corpus(products, categories)
     products.to_parquet(PRODUCTS_FILE, compression="zstd", index=False)
 
     manifest = write_manifest(

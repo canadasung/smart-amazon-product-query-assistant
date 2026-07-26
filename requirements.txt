@@ -35,3 +35,4 @@ tqdm
 
 # --- dev tooling ---
 ruff                   # lint + format; the code conventions in CLAUDE.md assume it
+pytest                 # unit tests in tests/

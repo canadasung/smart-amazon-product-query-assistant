@@ -190,7 +190,7 @@ MANIFEST_FILE = PROCESSED_DATA_DIR / "corpus_manifest.json"
 # different category list cannot be silently searched through a stale index.
 
 
-def write_manifest(categories, n_products, n_reviews, limit=None, path=MANIFEST_FILE):
+def write_manifest(categories, n_products, n_reviews, limit=None, path=None):
     """Record what the built corpus contains.
 
     Parameters
@@ -203,14 +203,20 @@ def write_manifest(categories, n_products, n_reviews, limit=None, path=MANIFEST_
         Number of review rows the products were aggregated from.
     limit : int or None, optional
         Per-category product cap used, if any. ``None`` means no cap.
-    path : pathlib.Path, optional
-        Destination JSON file.
+    path : pathlib.Path or None, optional
+        Destination JSON file. None resolves to ``MANIFEST_FILE`` at call time.
 
     Returns
     -------
     dict
         The manifest that was written.
+
+    Notes
+    -----
+    `path` defaults to None rather than to ``MANIFEST_FILE`` directly, because a
+    default argument binds once at import and could not then be redirected.
     """
+    path = MANIFEST_FILE if path is None else path
     manifest = {
         "categories": sorted(categories),
         "n_products": int(n_products),
@@ -222,20 +228,21 @@ def write_manifest(categories, n_products, n_reviews, limit=None, path=MANIFEST_
     return manifest
 
 
-def read_manifest(path=MANIFEST_FILE):
+def read_manifest(path=None):
     """Load the corpus manifest.
 
     Parameters
     ----------
-    path : pathlib.Path, optional
-        Manifest JSON file.
+    path : pathlib.Path or None, optional
+        Manifest JSON file. None resolves to ``MANIFEST_FILE`` at call time, so
+        the constant can be redirected (in tests, or for a second corpus).
 
     Returns
     -------
     dict or None
         The manifest, or None if it does not exist.
     """
-    path = Path(path)
+    path = Path(MANIFEST_FILE if path is None else path)
     return json.loads(path.read_text()) if path.exists() else None
 
 
