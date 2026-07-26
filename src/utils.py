@@ -24,10 +24,68 @@ PROCESSED_DATA_DIR = DATA_DIR / "processed"
 #     python src/download_data.py --categories Appliances
 #     python src/download_data.py --categories Software Video_Games
 # Names must match the dataset's file naming, using underscores. See
-# https://amazon-reviews-2023.github.io/ for the full list of 33 categories.
+# https://amazon-reviews-2023.github.io/ for the full list (VALID_CATEGORIES below).
 CATEGORIES = ["Appliances", "Video_Games"]
 
 BASE_URL = "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw"
+
+# Every category the dataset publishes, each verified to resolve at BASE_URL.
+# Used to reject typos up front, since an unknown name otherwise surfaces as an
+# opaque urllib error only after other categories have already downloaded.
+VALID_CATEGORIES = frozenset(
+    """
+    All_Beauty Amazon_Fashion Appliances Arts_Crafts_and_Sewing Automotive
+    Baby_Products Beauty_and_Personal_Care Books CDs_and_Vinyl
+    Cell_Phones_and_Accessories Clothing_Shoes_and_Jewelry Digital_Music
+    Electronics Gift_Cards Grocery_and_Gourmet_Food Handmade_Products
+    Health_and_Household Health_and_Personal_Care Home_and_Kitchen
+    Industrial_and_Scientific Kindle_Store Magazine_Subscriptions Movies_and_TV
+    Musical_Instruments Office_Products Patio_Lawn_and_Garden Pet_Supplies
+    Software Sports_and_Outdoors Subscription_Boxes Tools_and_Home_Improvement
+    Toys_and_Games Unknown Video_Games
+    """.split()
+)
+
+
+def validate_categories(categories):
+    """Reject unknown category names before any download starts.
+
+    Parameters
+    ----------
+    categories : sequence of str
+        Requested category names.
+
+    Returns
+    -------
+    list of str
+        The validated names, unchanged.
+
+    Raises
+    ------
+    ValueError
+        If any name is not a published dataset category. The message suggests
+        close matches, since underscores instead of spaces is the usual mistake.
+    """
+    unknown = [c for c in categories if c not in VALID_CATEGORIES]
+    if not unknown:
+        return list(categories)
+
+    import difflib
+
+    lines = []
+    for name in unknown:
+        close = difflib.get_close_matches(
+            name, sorted(VALID_CATEGORIES), n=3, cutoff=0.5
+        )
+        hint = f" Did you mean: {', '.join(close)}?" if close else ""
+        lines.append(f"  {name!r}{hint}")
+    raise ValueError(
+        "Unknown category name(s). Names use underscores, not spaces.\n"
+        + "\n".join(lines)
+        + f"\nAll {len(VALID_CATEGORIES)} valid names: "
+        + ", ".join(sorted(VALID_CATEGORIES))
+    )
+
 
 # --- per-category intermediates --------------------------------------------
 # Cached independently per category, so adding a category re-downloads and

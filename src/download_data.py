@@ -45,7 +45,21 @@ from utils import (
     reviews_jsonl,
     reviews_parquet,
     reviews_url,
+    validate_categories,
     write_manifest,
+)
+
+# Review columns pulled from the raw JSONL. Named once because both the review
+# extract and the merged join (which does SELECT r.*) must be invalidated when
+# this list changes, otherwise merged silently keeps an older column set.
+REVIEW_COLUMNS = (
+    "rating",
+    "title",
+    "text",
+    "parent_asin",
+    "helpful_vote",
+    "timestamp",
+    "verified_purchase",
 )
 
 
@@ -245,21 +259,11 @@ def prepare_category(con, category, force=False):
     rev_gz = download(reviews_url(category), reviews_jsonl(category), force)
     meta_gz = download(meta_url(category), meta_jsonl(category), force)
 
-    review_cols = (
-        "rating",
-        "title",
-        "text",
-        "parent_asin",
-        "helpful_vote",
-        "timestamp",
-        "verified_purchase",
-    )
-    if _needs_build(reviews_parquet(category), review_cols, force):
+    if _needs_build(reviews_parquet(category), REVIEW_COLUMNS, force):
         print("    extracting review columns")
         con.execute(f"""
             COPY (
-                SELECT rating, title, text, parent_asin, helpful_vote,
-                       timestamp, verified_purchase
+                SELECT {", ".join(REVIEW_COLUMNS)}
                 FROM read_json_auto('{rev_gz}')
             ) TO '{reviews_parquet(category)}' (FORMAT PARQUET, COMPRESSION ZSTD)
         """)
@@ -273,7 +277,9 @@ def prepare_category(con, category, force=False):
             ) TO '{meta_parquet(category)}' (FORMAT PARQUET, COMPRESSION ZSTD)
         """)
 
-    merged_cols = ("parent_asin", "source_category", "product_title", "helpful_vote")
+    # The merged file inherits every review column via SELECT r.*, so it must be
+    # invalidated whenever REVIEW_COLUMNS grows, not only when its own columns do.
+    merged_cols = (*REVIEW_COLUMNS, "source_category", "product_title", "price")
     if _needs_build(merged_parquet(category), merged_cols, force):
         print("    merging reviews with metadata")
         con.execute(f"""
@@ -372,7 +378,7 @@ def download_data(categories=None, limit=None, force=False):
     dict
         The manifest describing the built corpus.
     """
-    categories = list(categories or CATEGORIES)
+    categories = validate_categories(categories or CATEGORIES)
     RAW_DATA_DIR.mkdir(parents=True, exist_ok=True)
     PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
