@@ -17,19 +17,20 @@ Build the index from the command line:
     python src/semantic.py
 """
 
-# faiss must be imported before torch. Both ship their own libomp.dylib, and
-# whichever loads second aborts with "OMP: Error #15". Importing faiss first
-# loads conda's copy, which torch then reuses.
+import argparse
+
+# faiss must load before torch. Both ship their own libomp.dylib, and whichever
+# initializes second aborts the process with "OMP: Error #15". Importing faiss
+# at module level loads conda's copy first; torch is then imported lazily inside
+# resolve_device and build, by which point it reuses the already-loaded runtime.
+# Do not move torch to a module-level import here.
 import faiss
+import numpy as np
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
-import argparse  # noqa: E402
-
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import pyarrow as pa  # noqa: E402
-import pyarrow.parquet as pq  # noqa: E402
-
-from utils import (  # noqa: E402
+from utils import (
     EMBEDDING_MODEL,
     FAISS_DOC_IDS_FILE,
     FAISS_INDEX_FILE,
@@ -318,7 +319,7 @@ class SemanticSearch:
         scores, positions = self.index.search(self.encode_query(query), k)
         return [
             (str(self.doc_ids[p]), float(s))
-            for p, s in zip(positions[0], scores[0])
+            for p, s in zip(positions[0], scores[0], strict=True)
             if p != -1
         ]
 

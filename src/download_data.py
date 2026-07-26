@@ -35,8 +35,8 @@ import pyarrow.parquet as pq
 
 from utils import (
     CATEGORIES,
-    PRODUCTS_FILE,
     PROCESSED_DATA_DIR,
+    PRODUCTS_FILE,
     RAW_DATA_DIR,
     merged_parquet,
     meta_jsonl,
@@ -200,8 +200,16 @@ def build_document(product, max_reviews=20, min_len=30, max_chars=None):
     256-token window that ``all-MiniLM-L6-v2`` reads. Repeat it deliberately if
     title boosting is wanted.
     """
+    # strict=True: the three lists come from LIST() aggregates over one GROUP BY,
+    # so they must be the same length. Without it a mismatch would silently drop
+    # reviews instead of raising.
     combined = sorted(
-        zip(product["helpful_votes"], product["review_titles"], product["reviews"]),
+        zip(
+            product["helpful_votes"],
+            product["review_titles"],
+            product["reviews"],
+            strict=True,
+        ),
         key=lambda x: x[0] if x[0] is not None else 0,
         reverse=True,
     )
