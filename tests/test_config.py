@@ -9,6 +9,7 @@ import utils
 from utils import (
     VALID_CATEGORIES,
     check_fingerprint,
+    corpus_content_hash,
     corpus_fingerprint,
     meta_url,
     reviews_url,
@@ -110,3 +111,101 @@ def test_check_fingerprint_tolerates_missing_manifest(monkeypatch, tmp_path):
     """
     monkeypatch.setattr(utils, "MANIFEST_FILE", tmp_path / "does_not_exist.json")
     check_fingerprint("anything@1", "BM25 index")
+
+
+# --- content hashing -------------------------------------------------------
+
+
+def test_fingerprint_includes_content_hash():
+    """A doc_text change must be visible in the fingerprint."""
+    manifest = {
+        "categories": ["Appliances"],
+        "n_products": 94319,
+        "doc_text_sha": "abc123def456",
+    }
+    assert corpus_fingerprint(manifest) == "Appliances@94319#abc123def456"
+
+
+def test_fingerprint_detects_content_change_at_identical_size():
+    """The gap the hash exists to close.
+
+    Editing build_document changes every document while leaving the category
+    list and product count untouched, so categories@count alone cannot see it.
+    """
+    before = corpus_fingerprint(
+        {"categories": ["Appliances"], "n_products": 94319, "doc_text_sha": "aaaa"}
+    )
+    after = corpus_fingerprint(
+        {"categories": ["Appliances"], "n_products": 94319, "doc_text_sha": "bbbb"}
+    )
+    assert before != after
+
+
+def test_fingerprint_omits_hash_when_absent():
+    """Manifests written before content hashing still produce a fingerprint."""
+    assert (
+        corpus_fingerprint({"categories": ["Appliances"], "n_products": 94319})
+        == "Appliances@94319"
+    )
+
+
+def test_check_fingerprint_accepts_pre_hash_index(monkeypatch, tmp_path):
+    """An index saved before hashing existed loads on the parts it does carry."""
+    manifest = tmp_path / "corpus_manifest.json"
+    manifest.write_text(
+        '{"categories": ["Appliances"], "n_products": 94319, "doc_text_sha": "xyz"}'
+    )
+    monkeypatch.setattr(utils, "MANIFEST_FILE", manifest)
+
+    check_fingerprint("Appliances@94319", "BM25 index")  # no #sha, must not raise
+
+
+def test_check_fingerprint_still_rejects_pre_hash_index_on_real_mismatch(
+    monkeypatch, tmp_path
+):
+    """Backward compatibility must not weaken the category and count check."""
+    manifest = tmp_path / "corpus_manifest.json"
+    manifest.write_text(
+        '{"categories": ["Appliances"], "n_products": 94319, "doc_text_sha": "xyz"}'
+    )
+    monkeypatch.setattr(utils, "MANIFEST_FILE", manifest)
+
+    with pytest.raises(RuntimeError, match="was built from corpus"):
+        check_fingerprint("Appliances+Video_Games@231568", "BM25 index")
+
+
+def test_content_hash_is_order_independent(tmp_path):
+    """A reordered corpus is not a stale corpus.
+
+    Both indexes store doc_id explicitly, so row order in products.parquet does
+    not affect correctness. Making the hash order-sensitive would cause spurious
+    40-minute rebuilds.
+    """
+    import pandas as pd
+
+    a = tmp_path / "a.parquet"
+    b = tmp_path / "b.parquet"
+    docs = [f"document number {i}" for i in range(500)]
+    pd.DataFrame({"doc_text": docs}).to_parquet(a, index=False)
+    pd.DataFrame({"doc_text": docs[::-1]}).to_parquet(b, index=False)
+
+    assert corpus_content_hash(a) == corpus_content_hash(b)
+
+
+def test_content_hash_changes_with_content(tmp_path):
+    """A single edited document must change the hash."""
+    import pandas as pd
+
+    a = tmp_path / "a.parquet"
+    b = tmp_path / "b.parquet"
+    docs = [f"document number {i}" for i in range(500)]
+    pd.DataFrame({"doc_text": docs}).to_parquet(a, index=False)
+    docs[7] = "Price: nan"
+    pd.DataFrame({"doc_text": docs}).to_parquet(b, index=False)
+
+    assert corpus_content_hash(a) != corpus_content_hash(b)
+
+
+def test_content_hash_returns_none_for_missing_file(tmp_path):
+    """A missing corpus disables the check rather than crashing."""
+    assert corpus_content_hash(tmp_path / "nope.parquet") is None
