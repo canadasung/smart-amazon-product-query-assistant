@@ -1,0 +1,22 @@
+# Ruff configuration only. The project is not a installable package; dependencies
+# live in environment.yml and requirements.txt.
+#
+# Pinning this matters for reproducibility: without it, different ruff versions
+# disagree about import ordering and which rules apply, so `ruff check` results
+# depend on whichever ruff happens to be on PATH.
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+# Defaults (E4, E7, E9, F) plus import sorting, bugbear, simplify, pyupgrade.
+select = ["E4", "E7", "E9", "F", "I", "B", "SIM", "UP"]
+
+[tool.ruff.lint.isort]
+# `utils` is our own module, not a third-party package. Without this, ruff sorts
+# it into the third-party block alongside pandas.
+known-first-party = ["utils", "bm25", "semantic", "download_data", "hybrid"]
+
+[tool.ruff.format]
+docstring-code-format = true
