@@ -368,6 +368,31 @@ EMBEDDING_DIM = 384
 # long document influences its vector. BM25 has no such limit.
 EMBEDDING_MAX_TOKENS = 256
 
+# --- language models -------------------------------------------------------
+# Both hosted models are served by Groq and share one GROQ_API_KEY. The
+# "openai/" prefix names the model's origin, not the endpoint: GPT-OSS is
+# OpenAI's open-weights model, so no OpenAI account is involved.
+LLM_MODEL = "llama-3.3-70b-versatile"
+LLM_COMPARISON_MODEL = "openai/gpt-oss-20b"
+
+# Local fallback. The "ollama:" prefix selects the provider; no key is needed.
+# Groq's free tier allows roughly 22 full RAG calls per day at our context
+# sizes, so iterate locally and spend hosted quota on final runs.
+LLM_LOCAL_MODEL = "ollama:llama3.1:8b"
+
+# Deterministic by default. Milestone 2 Step 4 compares prompt variants, and
+# sampling noise would make it impossible to tell whether an output changed
+# because the prompt improved or because the dice rolled differently. This is
+# not a hard guarantee with hosted models, but it removes the dominant source.
+LLM_TEMPERATURE = 0.0
+
+# Ollama defaults to a 2048-token context REGARDLESS of what the model supports,
+# and silently truncates anything longer. Measured: a 7,673-token prompt had
+# 5,623 tokens discarded with no warning, and the model answered from the
+# remaining fragment. Our top-5 RAG contexts average about 4,000 tokens and peak
+# above 6,000, so this must be set explicitly. Ignored by hosted providers.
+LLM_NUM_CTX = 8192
+
 # --- tokenization ----------------------------------------------------------
 _HTML_TAG = re.compile(r"<[^>]+>")
 _TOKEN = re.compile(r"[a-z0-9]+")
