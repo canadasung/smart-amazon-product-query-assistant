@@ -22,15 +22,19 @@ dependencies:
   - jupyterlab
   - tqdm
 
+  # --- dev tooling ---
+  - ruff                  # lint + format; the code conventions in CLAUDE.md assume it
+
   - pip
   - pip:
       # --- retrieval (pip-only) ---
       - rank-bm25              # BM25 keyword retrieval
-      - sentence-transformers  # all-MiniLM-L6-v2 embeddings (pulls in torch + transformers)
+      - sentence-transformers  # all-MiniLM-L6-v2 embeddings (pulls in transformers)
+      - torch                  # imported directly by semantic.resolve_device
       - nltk                   # stopwords / tokenization for BM25 preprocessing
 
-      # --- LLM + RAG (Milestone 2 onward) ---
-      - langchain-core         # Document class, imported directly by our code
+      # --- LLM + RAG (Milestone 2 onward, not imported yet) ---
+      - langchain-core         # Document class, if we adopt the LangChain retrievers
       - langchain
       - langchain-community
       - langchain-groq         # ChatGroq: llama-3.3-70b-versatile
