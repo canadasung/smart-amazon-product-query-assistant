@@ -23,6 +23,16 @@ PRODUCTS_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_products.parquet"
 MERGED_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_merged.parquet"
 TOKENIZED_CORPUS_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_tokenized_corpus.parquet"
 FAISS_INDEX_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_faiss.index"
+FAISS_DOC_IDS_FILE = PROCESSED_DATA_DIR / f"{CATEGORY}_faiss_doc_ids.parquet"
+
+# --- embeddings ------------------------------------------------------------
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_DIM = 384
+
+# all-MiniLM-L6-v2 silently truncates input beyond this many word-piece tokens.
+# About 40 percent of our documents exceed it, so only the leading portion of a
+# long document influences its vector. BM25 has no such limit.
+EMBEDDING_MAX_TOKENS = 256
 
 # --- tokenization ----------------------------------------------------------
 _HTML_TAG = re.compile(r"<[^>]+>")
