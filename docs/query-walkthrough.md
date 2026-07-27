@@ -16,7 +16,7 @@ quiet dishwasher for a small apartment under $400
 ```
 
 It carries two constraints that retrieval cannot enforce: a price ceiling, and
-an attribute ("quiet") that lives in review prose rather than product titles.
+an attribute ("quiet") that lives in review prose.
 
 ---
 
@@ -58,7 +58,7 @@ listing is a perfect match for the token `400`. BM25 was not malfunctioning. It
 was doing exactly what it does, on a query whose meaning did not survive
 preprocessing.
 
-The prices above being under $400 is **coincidence**, not filtering. Countertop
+The prices above being under $400 is **coincidence**. Countertop
 dishwashers are simply cheap.
 
 ---
@@ -154,10 +154,10 @@ Customer reviews:
 
 Two things changed that matter:
 
-- **Price is now the explicit string `$289.99`**, a value to be read, not a token
+- **Price is now the explicit string `$289.99`**, a value the model reads
   to be matched.
 - **Reviews are labelled as reviews**, so the model knows they are opinions about
-  the product rather than part of its name.
+  the product instead of part of its name.
 
 The generated answer:
 
@@ -198,7 +198,7 @@ answers the question that was asked.
 ## What the trace teaches
 
 **1. Preprocessing can destroy meaning before any algorithm runs.** The single
-most consequential moment for BM25 was tokenization, not scoring. `under` became
+most consequential moment for BM25 was tokenization. `under` became
 nothing and `$400` became `400`. If a query behaves strangely, inspect the
 tokens before suspecting the ranking.
 
@@ -211,7 +211,7 @@ because semantic disliked it. That is the mechanism protecting you from either
 retriever's individual mistakes, and it is also how a good single-retriever hit
 can get buried.
 
-**4. RAG's advantage is reasoning, not data.** It saw **less** text than BM25
+**4. RAG's advantage is reasoning.** It saw **less** text than BM25
 indexed: 731 tokens against 6,678 in the raw documents, a 90% reduction. What
 changed was the operation, from ranking to reading.
 

@@ -6,8 +6,8 @@ what reviewers actually wrote, with the exact sources shown alongside it.
 
 This is a from-scratch rebuild and expansion of a
 [UBC MDS DSCI 575 team project](https://github.com/canadasung/ubc-dsci575-smart-amazon-product-query-assistant).
-The course has ended, so reproducibility here is a real goal rather than a
-rubric item: the whole pipeline rebuilds from nothing with three commands.
+The course has ended, so reproducibility here is a real goal: the whole pipeline
+rebuilds from nothing with three commands.
 
 ```
 "quiet dishwasher for a small apartment under $400"
@@ -25,7 +25,7 @@ rubric item: the whole pipeline rebuilds from nothing with three commands.
 
 ## What is different from the original project
 
-1. **All artifacts are Parquet, not pickle.** `pickle.load()` executes arbitrary
+1. **All artifacts are Parquet.** `pickle.load()` executes arbitrary
    code while unpickling and breaks across library versions. See
    [security-pickle](https://huggingface.co/docs/hub/en/security-pickle).
 2. **Multi-category corpus.** Appliances plus Video Games, with any of the
@@ -39,13 +39,17 @@ rubric item: the whole pipeline rebuilds from nothing with three commands.
    hashing the corpus takes 1.5 seconds.
 4. **Corpus validation and unit tests.** `validate_corpus()` checks invariants
    before the expensive indexing stages run, and caught two real bugs on its
-   first run. 115 tests run in under 4 seconds with no network.
+   first run. 138 tests run in under 4 seconds with no network.
 5. **Hybrid retrieval with two fusion methods**, Reciprocal Rank Fusion and
    weighted score normalization.
 6. **Live web search** for what a fixed 2023 snapshot cannot answer, gated so
    it runs only when the question needs it.
 7. **Two hosted models compared on identical context**, plus a local option
    with no quota.
+8. **Scope gating and PII redaction.** Off-topic questions are refused on the
+   retrieval score before the model is called, so they cost no quota, and
+   contact details reviewers volunteered are stripped from review text before it
+   reaches the prompt, so the model never receives them.
 
 ## Documentation
 
@@ -155,7 +159,7 @@ cp .env.example .env      # then fill in the keys
 
 **One Groq key covers both models.** The primary generator is
 `llama-3.3-70b-versatile`; the comparison model is `openai/gpt-oss-20b`. The
-`openai/` prefix names the model's origin, not the endpoint: GPT-OSS is OpenAI's
+`openai/` prefix names the model's origin: GPT-OSS is OpenAI's
 open-weights model served by Groq, so no OpenAI account is involved.
 
 Verify before building on it:
@@ -229,7 +233,7 @@ python src/evaluate.py --mode compare   # two models on identical context, ~1 mi
 Writes [results/milestone1_retrieval_comparison.md](results/milestone1_retrieval_comparison.md)
 and [results/milestone2_rag_evaluation.md](results/milestone2_rag_evaluation.md).
 Rerun after changing a prompt or retriever and the tables regenerate, so the
-evaluation stays reproducible rather than hand-collected.
+evaluation stays reproducible.
 
 The headline finding: **BM25 and semantic search share only 0.2 of their top 5
 results on average** across the 10-query set. They are almost entirely
@@ -265,7 +269,7 @@ python src/rag_pipeline.py --query "..." --web-search
 In the app, tick **"Add live web search when the question needs it"** in the RAG
 tab. It is disabled unless `TAVILY_API_KEY` is set.
 
-**It is gated, not automatic.** A search runs only when the question contains
+**It is gated.** A search runs only when the question contains
 recency language (`current`, `still available`, `discontinued`, a year), or asks
 about price when the retrieved products have none. Ordinary queries such as
 `quiet dishwasher for a small apartment` never trigger it, so the free tier is
@@ -305,7 +309,7 @@ src/
   evaluate.py         generates the evaluation reports
 
 app/app.py            Streamlit app, Search and RAG tabs
-tests/                115 tests, no network required
+tests/                138 tests, no network required
 notebooks/            exploration.ipynb, milestone2_rag.ipynb
 docs/                 concept and design documentation
 results/              evaluation reports and discussion
@@ -317,15 +321,15 @@ data/processed/       derived artifacts, gitignored
 ## Testing and linting
 
 ```bash
-pytest tests/ -q                 # 115 tests, under 4 seconds
+pytest tests/ -q                 # 138 tests, under 4 seconds
 ruff check src/ tests/ app/
 ruff format --check src/ tests/ app/
 ```
 
 Tests cover the parts that fail silently: tokenization, document construction,
-corpus invariants, fusion arithmetic, and the staleness guards. Generation is
-deliberately untested, since a live model call is not a unit test; use
-`python src/llm.py --all` for that.
+corpus invariants, fusion arithmetic, the staleness guards, and the safety
+gates. Generation is deliberately untested, since a live model call needs the
+network; use `python src/llm.py --all` for that.
 
 ## Data source
 
@@ -344,8 +348,8 @@ Three traps worth knowing, all measured and documented in
 - **`main_category` is not a usable category label.** Only 27% of products in
   the Appliances file are labelled "Appliances"; 45% say "Tools & Home
   Improvement".
-- **`average_rating` is Amazon's site-wide figure**, not the mean of the reviews
-  in this dump. They disagree by more than 0.1 for two thirds of products.
+- **`average_rating` is Amazon's site-wide figure**, which differs from the mean
+  of the reviews in this dump by more than 0.1 for two thirds of products.
 
 ## License
 

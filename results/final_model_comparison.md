@@ -13,7 +13,7 @@ Retrieval runs once per query and the identical context is sent to every model, 
 | `llama-3.3-70b-versatile` | Llama 3.3 | 70B | Groq |
 | `openai/gpt-oss-20b` | GPT-OSS | 20B | Groq |
 
-Deliberately different families rather than two sizes of one model, so the comparison says something about model choice and not only scale.
+Deliberately different families instead of two sizes of one model, so the comparison says something about model choice as well as scale.
 
 ## Prompt
 

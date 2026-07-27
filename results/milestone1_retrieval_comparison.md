@@ -82,7 +82,7 @@ Top-5 overlap between BM25 and semantic: **1/5**
 
 > something two people can play together on the couch
 
-*Describes a play style, not a product. Tests whether both methods can reach the same concept by different routes.*
+*Describes a play style instead of naming a product. Tests whether both methods can reach the same concept by different routes.*
 
 Top-5 overlap between BM25 and semantic: **0/5**
 
@@ -118,7 +118,7 @@ Top-5 overlap between BM25 and semantic: **0/5**
 
 > quiet dishwasher for a small apartment under $400
 
-*Two constraints neither retriever can enforce: a price ceiling and an attribute (noise) that lives in review text, not titles.*
+*Two constraints neither retriever can enforce: a price ceiling and an attribute (noise) that lives in review text.*
 
 Top-5 overlap between BM25 and semantic: **0/5**
 
@@ -154,7 +154,7 @@ Top-5 overlap between BM25 and semantic: **1/5**
 
 > why does my portable ice maker keep freezing up
 
-*A troubleshooting question, not a product request. Retrieval can only return products; answering requires reading the reviews.*
+*A troubleshooting question rather than a product request. Retrieval can only return products; answering requires reading the reviews.*
 
 Top-5 overlap between BM25 and semantic: **0/5**
 

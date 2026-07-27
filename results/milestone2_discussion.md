@@ -15,7 +15,7 @@ Per-query answers with their sources are in
 **Comparison model (Final Milestone): `openai/gpt-oss-20b`, also Groq.**
 **Local fallback: `llama3.1:8b` via Ollama.**
 
-### Why hosted rather than local
+### Why a hosted model
 
 The development machine is an M4 MacBook Air with 24 GB of unified memory. The
 retrieval stack alone occupies **5.13 GB** once loaded (BM25 4.1 GB, FAISS
@@ -27,7 +27,7 @@ during the 40-minute embedding run, where throughput fell from 1.1 s/batch to
 Hosting the model leaves all local memory to the retrieval stack and removes the
 thermal ceiling from a workload that involves many sequential generations.
 
-### Why Groq rather than the HuggingFace Inference API
+### Why Groq over the HuggingFace Inference API
 
 - **Speed, which compounds.** Groq's LPU hardware delivers 280 tok/s for the 70B
   model. Prompt-variant experiments and a two-model comparison involve dozens of
@@ -63,21 +63,20 @@ iterating without consuming API quota.
 
 Groq's free tier permits 30 requests/minute and 100,000 tokens/day. Measured
 against full top-5 documents (4,000 to 6,000 tokens), that allowed roughly **22
-RAG calls per day**, which is not enough for prompt experiments. This drove the
+RAG calls per day**, too few for prompt experiments. This drove the
 context-trimming decision in Step 2.2.
 
 ---
 
 ## Step 2.3: Prompt variant findings
 
-Three variants in `src/prompts.py`, deliberately different in kind rather than
-wording:
+Three variants in `src/prompts.py`, differing in kind as well as wording:
 
 | Variant | Approach |
 |---|---|
 | `baseline` | Minimal steering, close to the assignment's example. A control. |
 | `grounded` | Explicit anti-hallucination rules; exclusions must state the constraint failed. **Default.** |
-| `concise` | Constrains output *shape* (RECOMMENDED / NOT RECOMMENDED) rather than reasoning. |
+| `concise` | Constrains output *shape* (RECOMMENDED / NOT RECOMMENDED) instead of reasoning. |
 
 Compared on `co-op switch game for me and my 8 year old under 40 dollars`, with
 the same model and the same retrieved products:
@@ -96,9 +95,9 @@ it with a caveat.
 
 Format pressure produced stricter constraint handling than the explicit
 grounding rules did. Forcing a NOT RECOMMENDED section appears to make the model
-adjudicate every candidate rather than mention only the easy ones. This was not
-the predicted outcome, and it is a good argument for comparing prompt variants
-empirically rather than reasoning about them.
+adjudicate every candidate instead of mentioning only the easy ones. I predicted
+the opposite, which is a good argument for comparing prompt variants
+empirically.
 
 `grounded` remains the default because its rules target the measured failure
 mode directly. In particular, rule 4 ("if a price is not listed, say so rather
@@ -157,7 +156,7 @@ retrieval failures.
 about half of all products, so the model correctly but unhelpfully replies that
 it cannot judge budget fit. Q9 is a diagnostic question ("why does my ice maker
 freeze up") whose answer depends on reviews that may not discuss the cause at
-all. Grounding rules make the model decline rather than invent, which is right,
+all. Grounding rules make the model decline instead of inventing, which is right,
 but a decline is still not an answer.
 
 _(Add a third if you prefer, or replace either with your own.)_
@@ -172,7 +171,7 @@ _(Your suggestions. Candidates supported by the measurements:)_
   source.
 - **Pre-filter on structured fields.** Price is now a numeric column. Parsing
   "under $400" into a filter before retrieval would enforce the constraint
-  rather than relying on the model to notice it post hoc.
+  instead of relying on the model to notice it post hoc.
 - **Increase k for complex queries.** Contexts averaged 650 tokens against a
   131,072-token window, so there is ample room to pass 10 or 15 products on
   queries with constraints, giving the model more to reject from.

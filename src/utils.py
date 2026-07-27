@@ -369,6 +369,21 @@ EMBEDDING_DIM = 384
 # the vector. BM25 has no such limit and reads every word.
 EMBEDDING_MAX_TOKENS = 256
 
+# Minimum top-1 cosine for a query to count as being about this corpus.
+#
+# Measured on the built corpus. Off-topic queries ("what's 1+1?", "who was the
+# first president of France", "how do I treat a sprained ankle") peak at 0.376,
+# while the weakest legitimate query in data/queries.csv, "gift for someone
+# moving into their first apartment", scores 0.437. 0.40 sits between them.
+#
+# Erring low is deliberate: a weak answer is a better failure than a false
+# refusal, and vague-but-legitimate queries look much like off-topic ones to an
+# embedding model. The margin is only 0.061, so raise this with care.
+#
+# Corpus-specific. Adding a category shifts the score distribution and this
+# should be re-measured.
+SCOPE_MIN_SCORE = 0.40
+
 # --- language models -------------------------------------------------------
 # Both hosted models are served by Groq and share one GROQ_API_KEY. The
 # "openai/" prefix names the model's origin, not the endpoint: GPT-OSS is

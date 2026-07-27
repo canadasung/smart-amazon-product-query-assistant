@@ -73,7 +73,7 @@ Query: `game where you explore a huge open world`
 | BM25 | Just Cause 2, Arcania Gold Edition, Romancing Saga 3 |
 | Semantic | **around the world in 80 days**, **Amazing Adventures: Around The World**, Northgard |
 
-Semantic matched the literal phrase "around the world" rather than the
+Semantic matched the literal phrase "around the world" instead of the
 open-world *genre*. BM25 did better here. This is worth stating plainly because
 it contradicts the intuitive assumption that semantic search always understands
 intent better: it pattern-matches on surface form, and sometimes the surface
@@ -111,7 +111,7 @@ a result observed earlier in development, where the same query returned a
 
 The prices in BM25's top-5 all happened to fall under $400, but that is
 coincidence: countertop dishwashers are simply cheap. Neither system addressed
-"quiet" either, since noise level is discussed in review prose rather than titles.
+"quiet" either, since noise level is discussed in review prose.
 
 Q8 (`co-op switch game ... under 40 dollars`) fails the same way, with three
 constraints violated at once: a PS4 game, an Xbox game, and a $47.90 game all
@@ -155,14 +155,14 @@ medium, and no for complex ones where the intent contains a constraint.)_
 
 ### Query types that are hard for both
 
-Any query containing a **constraint to be checked** rather than a topic to be
+Any query containing a **constraint to be checked** instead of a topic to be
 matched: a price ceiling, a platform requirement, an age suitability judgement,
 or an attribute buried in review prose such as "quiet". Retrieval scores
 similarity; it has no operation for "reject if greater than" and no way to say
 "none of these qualify".
 
 Q9 (`why does my portable ice maker keep freezing up`) is a further case: it is
-a question, not a product request. Retrieval can only return products, which is
+a question rather than a product request. Retrieval can only return products, which is
 the best it can possibly do, while the answer lives inside review text.
 
 ### Where RAG or reranking would help

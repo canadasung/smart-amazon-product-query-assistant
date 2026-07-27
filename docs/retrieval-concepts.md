@@ -56,7 +56,7 @@ the literal token `nan`, `n_t` is about 47,000 out of 94,000, and the term has
 nearly zero IDF: harmless in itself, but it inflated every document's length,
 which matters for the next fix.
 
-### 2.3 Problem two: more is not proportionally better
+### 2.3 Problem two: repeated terms give diminishing returns
 
 A document mentioning "ice" 40 times is not 40 times more about ice than one
 mentioning it once. The tenth mention adds far less than the second.
@@ -123,7 +123,7 @@ the entire vocabulary the engine can reason about, for documents *and* queries.
 If a document is tokenized to `["stainless", "steel"]` and the query to
 `["Stainless", "Steel"]`, they share nothing. Case, punctuation, and HTML all
 have to be handled identically on both sides. That is why the function lives in
-`utils.py` and is imported by both the indexer and the searcher, rather than
+`utils.py` and is imported by both the indexer and the searcher, instead of
 being written twice.
 
 Our tokenizer strips HTML, lowercases, keeps alphanumeric runs, drops stopwords
@@ -145,14 +145,14 @@ It fails whenever meaning is not in the words. Two measured examples from our
 corpus:
 
 **Vocabulary mismatch.** Query `stainless steel refrigerator water filter`
-returned *braided steel water supply lines*, not filters. Every query word is
+returned *braided steel water supply lines* instead of filters. Every query word is
 present in those documents. BM25 has no concept that "filter" is the head noun
 and "stainless steel" is a modifier.
 
 **Numbers are just tokens.** Query `quiet dishwasher for a small apartment under
 $400` returned a **ZLINE range hood** in third place, because its title contains
 "400 CFM". BM25 matched the digits in your price ceiling against an airflow
-rating. It cannot know that `$400` is a constraint rather than a keyword.
+rating. It cannot know that `$400` is a constraint.
 
 ---
 
@@ -230,7 +230,7 @@ share of all tokens embedded : 37%
 
 **63% of our corpus text never reaches the embedder**, while BM25 indexes every
 word of it. Whatever `build_document` places first determines the vector, so
-field order is a retrieval decision, not formatting. Video Games documents
+field order is a retrieval decision as much as a formatting one. Video Games documents
 average 3,964 characters against Appliances' 1,927, so the loss is roughly twice
 as severe there.
 
@@ -243,7 +243,7 @@ useful. BM25 nails this; embeddings do not.
 **Surface-form traps.** Query `appliance that is quiet enough for a studio
 apartment` returned an **LG Studio** refrigerator, because the brand name
 "Studio" is lexically identical to the "studio" in "studio apartment". A
-reminder that these models pattern-match rather than reason.
+reminder that these models pattern-match.
 
 **Constraints.** "Under $400" and "quiet" are conditions to be *checked*, not
 topics to be *matched*. Embeddings have no mechanism for filtering. Neither does
@@ -336,7 +336,7 @@ equal influence.
 This keeps magnitude information that RRF discards, so a document that a
 retriever is *overwhelmingly* confident about stays visible. The costs are that
 one outlying score compresses everything below it, and that normalizing over the
-candidate pool rather than the whole corpus means fused scores are not
+candidate pool instead of the whole corpus means fused scores are not
 comparable across queries. They rank correctly; they do not mean anything on
 their own.
 
@@ -381,17 +381,17 @@ that.
 
 The practical reading: hybrid is the best *default* when you do not know what
 kind of query is coming, which is exactly the situation a search box is in. It
-is not the best choice for every individual query.
+is still beaten by a single retriever on some individual queries.
 
 ### 5.6 What fusion cannot do
 
 Neither method invents recall. A document that appears in **neither** candidate
 list cannot be returned, no matter how the scores are combined. That is why
-`HybridSearch` fetches 200 candidates from each retriever rather than 5: fusion
+`HybridSearch` fetches 200 candidates from each retriever instead of 5: fusion
 can only reorder what retrieval already found.
 
 Fusion also needs a stable document identity to merge on. That is why both our
-retrievers return `parent_asin` rather than row positions, and why duplicate ids
+retrievers return `parent_asin` instead of row positions, and why duplicate ids
 across categories had to be resolved during the corpus build. Merging on
 positions would silently combine unrelated products.
 
@@ -417,9 +417,9 @@ what the LLM closes in Milestone 2.
   exact search, so no approximation.
 - **Pooling**: collapsing per-token vectors into one per-document vector.
 - **Fusion**: combining several ranked lists into one.
-- **RRF**: Reciprocal Rank Fusion, fusing by rank rather than score.
+- **RRF**: Reciprocal Rank Fusion, which fuses by rank.
 - **Candidate pool**: the documents fetched from each retriever before
-  fusion. Fusion can only reorder these, never add to them.
+  fusion. Fusion reorders these and cannot add to them.
 
 ## Further reading
 

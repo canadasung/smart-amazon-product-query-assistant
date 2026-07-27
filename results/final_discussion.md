@@ -1,7 +1,7 @@
 # Final Discussion
 
 Corpus: 231,568 products from 6,753,220 reviews, spanning Appliances and Video
-Games. Pipeline in `src/`, app in `app/app.py`, 115 tests, `ruff` clean.
+Games. Pipeline in `src/`, app in `app/app.py`, 138 tests, `ruff` clean.
 
 ---
 
@@ -52,8 +52,8 @@ Full outputs are in
 | `llama-3.3-70b-versatile` | Llama 3.3 | 70B | Groq |
 | `openai/gpt-oss-20b` | GPT-OSS | 20B | Groq |
 
-Deliberately different **families**, not two sizes of one model, so the result
-says something about model choice rather than only about scale. Both are served
+Deliberately different **families** instead of two sizes of one model, so the
+result says something about model choice as well as scale. Both are served
 by Groq through one API key, so the client code, temperature, and transport are
 identical and the model is genuinely the only variable.
 
@@ -65,7 +65,7 @@ below because it produced the clearest failure of the three.
 Retrieval runs **once per query** and the resulting context is passed to every
 model unchanged. Calling each pipeline separately would retrieve twice; that is
 deterministic here and would produce the same text, but reusing a single context
-makes "identical retrieved context" a property of the code rather than an
+makes "identical retrieved context" a property of the code instead of an
 assumption. Temperature is 0 for both.
 
 Five queries spanning all three difficulty tiers.
@@ -98,7 +98,7 @@ Rules:
 
 Both hosted models stayed grounded on all five queries. No fabricated products
 appeared, and every price cited matched the context. The difference was in
-**form and instruction-following**, not accuracy.
+**form and instruction-following**, with accuracy unchanged.
 
 Representative example, Q7 (`quiet dishwasher for a small apartment under $400`),
 identical five products in context:
@@ -151,7 +151,7 @@ actually given.
 
 **`llama-3.3-70b-versatile` remains the default.** It is 27% faster, follows the
 prompt rules more reliably, and its exclusion statements are the feature that
-makes constraint handling verifiable rather than implied.
+makes constraint handling verifiable.
 
 `gpt-oss-20b` is retained as the comparison model and is selectable in the app.
 Its tabular output is arguably better for a user scanning options, so it is a
@@ -189,7 +189,7 @@ Peak memory stays near 400 MB against 1.16 GB of input.
 **2. Per-category caching with schema-aware invalidation.** Each category's
 downloads and merges are cached independently, so adding a category
 re-downloads only that category. `_needs_build()` checks a cached Parquet's
-**columns and their types**, not merely its existence. Types matter: `price` was
+**columns and their types** as well as its existence. Types matter: `price` was
 once silently written as a string, which broke numeric filtering without
 changing any column name.
 
@@ -245,11 +245,11 @@ half of products where it is null.
   approximately $290 to $909, **according to https://www.lowes.com/**. However,
   these web prices may differ from the listed prices in the context."
 
-Two sources, two attributions, and the discrepancy surfaced rather than silently
+Two sources, two attributions, and the discrepancy surfaced instead of silently
 resolved.
 
 The design constraint worth noting: web results go in a **separate labelled
-block**, never merged into the product context. The guarantee that makes the
+block**, kept out of the product context. The guarantee that makes the
 system trustworthy is that any claim can be checked against the Sources panel,
 and that panel lists corpus products. A web price merged into the product blocks
 would be unsupportable there. Rationale in
@@ -261,7 +261,7 @@ would be unsupportable there. Rationale in
 
 ### Documentation Update
 
-`README.md` was rewritten rather than amended. The previous version described
+`README.md` was rewritten from scratch. The previous version described
 the original project: 94,319 Appliances products, a conda environment that does
 not exist here, and links to files not in this repository.
 
@@ -272,7 +272,7 @@ architecture deliberately removed in Milestone 1; publishing a diagram of a
 rejected design would have been worse than having none.
 
 Four documents were added under `docs/`, written as learning notes with every
-figure measured rather than quoted:
+figure measured on the real corpus:
 
 | Document | Covers |
 |---|---|
@@ -303,12 +303,12 @@ Specific cleanups made during this milestone:
   in `mi_thread_init` when an Arrow compute kernel first runs on a Streamlit
   worker thread, which is where every query executes. Diagnosed from the macOS
   crash report and fixed by selecting the system allocator before import.
-- **Made `--query` search rather than rebuild** on `bm25.py` and `semantic.py`.
+- **Made `--query` search instead of rebuild** on `bm25.py` and `semantic.py`.
   Previously a query triggered a full rebuild, which for `semantic.py` meant a
   40-minute re-embed that also overwrote the index.
-- **115 tests**, covering the parts that fail silently: tokenization, document
-  construction, corpus invariants, fusion arithmetic, staleness guards, and tool
-  gating. No network required; they run in under 4 seconds.
+- **138 tests**, covering the parts that fail silently: tokenization, document
+  construction, corpus invariants, fusion arithmetic, staleness guards, tool
+  gating, and the scope and redaction safety gates. No network required; they run in under 4 seconds.
 
 ---
 
@@ -328,7 +328,7 @@ decision.
 | BM25 tokenized corpus | 200 MB | **S3**, pulled at boot | Same. |
 | Corpus manifest | 224 B | **S3**, alongside the indexes | The fingerprint that makes a stale index detectable. It must travel with them or the guard is disabled. |
 
-The manifest point is not incidental. The existing guard raises when an index
+The manifest point matters. The existing guard raises when an index
 does not match the corpus; in a deployment where instances pull artifacts
 independently, that check is what prevents a half-updated fleet from serving
 inconsistent results.
@@ -337,7 +337,7 @@ inconsistent results.
 
 **Where the app runs.** Containerized Streamlit on **ECS Fargate**, behind an
 Application Load Balancer. Fargate avoids managing EC2 hosts, and the workload
-is a long-lived web process rather than a request-response function, which rules
+is a long-lived web process instead of a request-response function, which rules
 out Lambda: cold-starting a 4.1 GB index per invocation is not viable.
 
 Sizing is set by memory, not CPU:
@@ -354,8 +354,8 @@ app + metadata      0.5 GB
 **Concurrency.** Streamlit holds per-session state, so the ALB must use sticky
 sessions. Each task serves several concurrent users comfortably, since a query
 costs 45 to 890 ms of CPU and the rest is waiting on the LLM API. Scale
-horizontally on request count rather than CPU, because the bottleneck is memory
-per task, not compute.
+horizontally on request count instead of CPU, because memory per task is the
+bottleneck.
 
 The important consequence of the 4.1 GB figure: **each task carries a full copy
 of the index**, so scaling out is expensive. Two mitigations, in order of
@@ -369,7 +369,7 @@ preference:
    several share one retrieval task. More moving parts; worth it only past a few
    tasks.
 
-**LLM inference: API, not self-hosted.** Groq already serves a 70B model at
+**LLM inference stays on the API.** Groq already serves a 70B model at
 0.87 s mean latency. Self-hosting the equivalent needs an A100-class instance at
 roughly $3 per hour whether or not anyone is querying, against per-token pricing
 that is near zero at this traffic level. The one condition that would flip this
@@ -380,7 +380,7 @@ Rate limits become the real constraint in production, so add a **request queue
 with backoff**, and **cache answers keyed by `(query, corpus_fingerprint,
 model, prompt)`** in ElastiCache or DynamoDB. Repeated queries are common in
 product search, and the fingerprint in the key means a corpus rebuild
-invalidates the cache automatically rather than serving stale answers.
+invalidates the cache automatically instead of serving stale answers.
 
 ### 3. Streaming and Updates
 

@@ -383,7 +383,7 @@ def render_rag_tab():
     with st.form("rag_form"):
         question = st.text_input(
             "Ask about products",
-            placeholder="co-op switch game for me and my 8 year old under 40 dollars",
+            placeholder="e.g.// co-op switch game for me and my 8 year old under 40 dollars",
         )
         left, middle, right = st.columns(3)
         retriever_name = left.selectbox(
@@ -464,6 +464,17 @@ def render_rag_tab():
 
     st.subheader("Answer")
     st.markdown(result.answer)
+
+    # Refused before the model was called, so there is no generation to caption
+    # and no sources to list. Showing the score makes the decision auditable
+    # rather than looking like the model simply declined.
+    if result.scope_reason:
+        st.caption(
+            f"{result.retriever} retriever  |  no model call  |  "
+            f"out of scope: {result.scope_reason}"
+        )
+        return
+
     provenance = (
         "corpus reviews + live web search"
         if result.used_web_search
@@ -573,7 +584,7 @@ def render_search_tab(metadata, all_categories):
         )
 
     query = st.text_input(
-        "Search query", placeholder="portable ice maker for a small kitchen"
+        "Search query", placeholder="e.g.// portable ice maker for a small kitchen"
     )
 
     if not query.strip():
