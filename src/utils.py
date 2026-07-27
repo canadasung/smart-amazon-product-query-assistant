@@ -184,6 +184,18 @@ FAISS_INDEX_FILE = PROCESSED_DATA_DIR / "faiss.index"
 FAISS_DOC_IDS_FILE = PROCESSED_DATA_DIR / "faiss_doc_ids.parquet"
 MANIFEST_FILE = PROCESSED_DATA_DIR / "corpus_manifest.json"
 
+# Everything above is production state that `src/` builds and both indexes read.
+# Notebooks write here instead.
+#
+# `notebooks/exploration.ipynb` used to write PRODUCTS_FILE directly. Re-running
+# it for a sample look overwrote the real corpus, using a copy of
+# `build_document` that had drifted from `src/`, which put `Store: nan` back
+# into three documents and invalidated both indexes. Exploration must not be
+# able to destroy the corpus, so it writes scratch copies here.
+#
+# Covered by tests/test_notebooks.py.
+SCRATCH_DIR = PROCESSED_DATA_DIR / "_scratch"
+
 
 # --- corpus manifest -------------------------------------------------------
 # Records which categories the built corpus actually contains. Indexes compare

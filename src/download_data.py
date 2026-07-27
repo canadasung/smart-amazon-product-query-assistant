@@ -219,6 +219,10 @@ def build_document(product, max_reviews=20, min_len=30, max_chars=None):
     Reviews are sorted by helpful votes descending, deduplicated, and short ones
     dropped. Missing metadata fields are omitted rather than rendered as ``nan``.
 
+    The sort is deterministic: ties break on title then text, so the same
+    product always produces the same document regardless of the order the
+    database returned its reviews in. The corpus fingerprint depends on this.
+
     ``source_category`` is the dataset file the product came from, which is the
     only reliable category label. Amazon's own ``main_category`` disagrees for
     73 percent of products in the Appliances file, so it is emitted as a
@@ -232,6 +236,17 @@ def build_document(product, max_reviews=20, min_len=30, max_chars=None):
     # strict=True: the three lists come from LIST() aggregates over one GROUP BY,
     # so they must be the same length. Without it a mismatch would silently drop
     # reviews instead of raising.
+    #
+    # The key is a total order, so the output cannot depend on the order DuckDB's
+    # LIST() aggregate happened to return. LIST() gives no ordering guarantee and
+    # Python's sort is stable, so sorting on votes alone left tied reviews in
+    # whatever order they arrived. Ties are the common case, not an edge case:
+    # 80.8 percent of reviews have zero or null helpful votes, and 14,135
+    # products carry more than max_reviews, so the cut has to choose between
+    # them. Rebuilding the corpus then produced different documents from
+    # identical inputs, which changed the fingerprint and forced a 40-minute
+    # re-embed for no real change. It also meant a fresh clone built a different
+    # corpus than this machine.
     combined = sorted(
         zip(
             product["helpful_votes"],
@@ -239,8 +254,7 @@ def build_document(product, max_reviews=20, min_len=30, max_chars=None):
             product["reviews"],
             strict=True,
         ),
-        key=lambda x: x[0] if x[0] is not None else 0,
-        reverse=True,
+        key=lambda x: (-(x[0] or 0), x[1] or "", x[2] or ""),
     )
 
     review_lines = []
