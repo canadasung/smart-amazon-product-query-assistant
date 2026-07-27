@@ -2,15 +2,13 @@
 
 Natural-language product search over 231,568 Amazon products and 6.75 million
 customer reviews. Ask a question in plain English, get an answer grounded in
-what reviewers actually wrote, with the exact sources shown alongside it.
-
-This is a from-scratch rebuild and expansion of a
+what reviewers actually wrote, with the exact sources shown alongside it. This is a from-scratch rebuild and expansion of a
 [UBC MDS DSCI 575 team project](https://github.com/canadasung/ubc-dsci575-smart-amazon-product-query-assistant).
-The course has ended, so reproducibility here is a real goal: the whole pipeline
-rebuilds from nothing with three commands.
+
+Concept example:
 
 ```
-"quiet dishwasher for a small apartment under $400"
+Query: "quiet dishwasher for a small apartment under $400"
 
   BM25       -> tokenizes to [quiet, dishwasher, small, apartment, 400].
                 "under" is a stopword, "$400" becomes the bare number 400.
