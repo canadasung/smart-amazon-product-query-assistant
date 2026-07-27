@@ -14,6 +14,7 @@ Build the index from the command line:
 """
 
 import argparse
+import time
 
 import numpy as np
 import pandas as pd
@@ -26,6 +27,7 @@ from utils import (
     TOKENIZED_CORPUS_FILE,
     check_fingerprint,
     corpus_fingerprint,
+    format_duration,
     tokenize,
 )
 
@@ -261,10 +263,12 @@ def main():
         print(f"Loaded {len(index):,} documents from {args.out}")
     else:
         print(f"Building BM25 index from {args.products}")
+        started = time.perf_counter()
         index = BM25Search.from_products(args.products)
         print(f"  indexed {len(index):,} documents")
         index.save(args.out)
         print(f"  saved tokenized corpus to {args.out}")
+        print(f"  done in {format_duration(time.perf_counter() - started)}")
 
     if args.query:
         print(f"\nTop 5 for {args.query!r}:")

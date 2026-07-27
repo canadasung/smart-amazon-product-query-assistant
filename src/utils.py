@@ -197,6 +197,43 @@ MANIFEST_FILE = PROCESSED_DATA_DIR / "corpus_manifest.json"
 SCRATCH_DIR = PROCESSED_DATA_DIR / "_scratch"
 
 
+# --- build timing ----------------------------------------------------------
+# The build scripts report how long each stage took. Embedding takes about 25
+# minutes on this machine and roughly twice that on CPU, and sentence-transformers
+# hides its progress bar when output is redirected, so a piped run shows nothing
+# at all for 20+ minutes. Someone reproducing the project on unfamiliar hardware
+# cannot otherwise tell a slow run from a hung one.
+
+
+def format_duration(seconds):
+    """Render an elapsed time in units a reader can scan.
+
+    Parameters
+    ----------
+    seconds : float
+        Elapsed seconds.
+
+    Returns
+    -------
+    str
+        ``"8.3s"``, ``"1m 14s"``, or ``"1h 03m"`` depending on magnitude.
+
+    Examples
+    --------
+    >>> format_duration(8.25)
+    '8.2s'
+    >>> format_duration(74)
+    '1m 14s'
+    >>> format_duration(3780)
+    '1h 03m'
+    """
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    if seconds < 3600:
+        return f"{int(seconds // 60)}m {int(seconds % 60):02d}s"
+    return f"{int(seconds // 3600)}h {int(seconds % 3600 // 60):02d}m"
+
+
 # --- corpus manifest -------------------------------------------------------
 # Records which categories the built corpus actually contains. Indexes compare
 # their stored fingerprint against it on load, so a corpus rebuilt with a

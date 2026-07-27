@@ -37,7 +37,7 @@ Query: "quiet dishwasher for a small apartment under $400"
    hashing the corpus takes 1.5 seconds.
 4. **Corpus validation and unit tests.** `validate_corpus()` checks invariants
    before the expensive indexing stages run, and caught two real bugs on its
-   first run. 146 tests run in under 4 seconds with no network.
+   first run. 154 tests run in under 4 seconds with no network.
 5. **Hybrid retrieval with two fusion methods**, Reciprocal Rank Fusion and
    weighted score normalization.
 6. **Live web search** for what a fixed 2023 snapshot cannot answer, gated so
@@ -120,7 +120,7 @@ src/
   evaluate.py         generates the evaluation reports
 
 app/app.py            Streamlit app, Search and RAG tabs
-tests/                146 tests, no network required
+tests/                154 tests, no network required
 notebooks/            exploration.ipynb, milestone2_rag.ipynb
 docs/                 concept and design documentation
 results/              evaluation reports and discussion
@@ -336,7 +336,7 @@ Rationale in [docs/rag-concepts.md](docs/rag-concepts.md) Part 8 and
 ## Testing and linting
 
 ```bash
-pytest tests/ -q                 # 146 tests, under 4 seconds
+pytest tests/ -q                 # 154 tests, under 4 seconds
 ruff check src/ tests/ app/
 ruff format --check src/ tests/ app/
 ```

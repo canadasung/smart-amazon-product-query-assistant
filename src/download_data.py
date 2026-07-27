@@ -27,6 +27,7 @@ Run from the repo root:
 
 import argparse
 import shutil
+import time
 import urllib.request
 
 import duckdb
@@ -38,6 +39,7 @@ from utils import (
     PROCESSED_DATA_DIR,
     PRODUCTS_FILE,
     RAW_DATA_DIR,
+    format_duration,
     merged_parquet,
     meta_jsonl,
     meta_parquet,
@@ -508,14 +510,22 @@ def download_data(categories=None, limit=None, force=False):
     PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect()
 
+    # Timed per stage, because the two costs are very different and a reproducer
+    # needs to know which one they are waiting on. Preparing categories is
+    # dominated by a 1.2 GB download on a first run and is nearly free once the
+    # gzipped files are cached; combining always runs.
     print(f"Categories: {', '.join(categories)}")
+    started = time.perf_counter()
     for category in categories:
         prepare_category(con, category, force=force)
+    prepare_s = time.perf_counter() - started
 
     print("\nCombining into one corpus")
+    started = time.perf_counter()
     products = build_corpus(con, categories, limit=limit)
     validate_corpus(products, categories)
     products.to_parquet(PRODUCTS_FILE, compression="zstd", index=False)
+    combine_s = time.perf_counter() - started
 
     manifest = write_manifest(
         categories=categories,
@@ -531,7 +541,12 @@ def download_data(categories=None, limit=None, force=False):
         f"  {'TOTAL':<24}{len(products):>9,} products, "
         f"{manifest['n_reviews']:,} reviews"
     )
-    print("\nNext: python src/bm25.py && python src/semantic.py")
+    print(
+        f"\nTook {format_duration(prepare_s + combine_s)}"
+        f"  (prepare {format_duration(prepare_s)},"
+        f" combine {format_duration(combine_s)})"
+    )
+    print("Next: python src/bm25.py && python src/semantic.py")
     return manifest
 
 

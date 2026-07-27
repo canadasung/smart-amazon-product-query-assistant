@@ -18,6 +18,7 @@ Build the index from the command line:
 """
 
 import argparse
+import time
 
 # faiss must load before torch. Both ship their own libomp.dylib, and whichever
 # initializes second aborts the process with "OMP: Error #15". Importing faiss
@@ -37,6 +38,7 @@ from utils import (
     PRODUCTS_FILE,
     check_fingerprint,
     corpus_fingerprint,
+    format_duration,
 )
 
 FINGERPRINT_KEY = b"corpus_fingerprint"
@@ -378,13 +380,22 @@ def main():
         print(
             f"Embedding documents from {args.products} on {resolve_device(args.device)}"
         )
+        # This stage dominates a rebuild and the progress bar disappears when
+        # output is redirected, so report the rate as well as the total. Someone
+        # on unfamiliar hardware can then extrapolate instead of waiting.
+        started = time.perf_counter()
         index = SemanticSearch.from_products(
             args.products, device=args.device, batch_size=args.batch_size
         )
+        elapsed = time.perf_counter() - started
         print(f"  indexed {len(index):,} documents, dim {index.index.d}")
         index.save(args.index_out, args.ids_out)
         print(f"  saved index to {args.index_out}")
         print(f"  saved doc ids to {args.ids_out}")
+        print(
+            f"  done in {format_duration(elapsed)} "
+            f"({len(index) / elapsed:,.0f} documents/second)"
+        )
 
     if args.query:
         print(f"\nTop 5 for {args.query!r}:")
