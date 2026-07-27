@@ -189,6 +189,7 @@ class HybridSearch:
         rrf_k=DEFAULT_RRF_K,
         candidates=DEFAULT_CANDIDATES,
     ):
+        """Wrap two retrievers. See the class docstring for parameters."""
         if method not in {"rrf", "weighted"}:
             raise ValueError(f"method must be 'rrf' or 'weighted', got {method!r}")
         if not 0.0 <= alpha <= 1.0:

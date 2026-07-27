@@ -96,6 +96,7 @@ class SemanticSearch:
     """
 
     def __init__(self, doc_ids, index, model_name=EMBEDDING_MODEL, device=None):
+        """Wrap a FAISS index. See the class docstring for parameters."""
         if len(doc_ids) != index.ntotal:
             raise ValueError(
                 f"doc_ids ({len(doc_ids)}) and index ({index.ntotal}) "

@@ -40,6 +40,10 @@ rubric item: the whole pipeline rebuilds from nothing with three commands.
    first run. 101 tests run in under 4 seconds with no network.
 5. **Hybrid retrieval with two fusion methods**, Reciprocal Rank Fusion and
    weighted score normalization.
+6. **Live web search** for what a fixed 2023 snapshot cannot answer, gated so
+   it runs only when the question needs it.
+7. **Two hosted models compared on identical context**, plus a local option
+   with no quota.
 
 ## Documentation
 
@@ -52,7 +56,13 @@ Written as learning notes. Every figure in them was measured on the real corpus.
 | [docs/rag-concepts.md](docs/rag-concepts.md) | The four RAG stages, context building, prompt design, and what RAG cannot fix |
 | [docs/design-decisions.md](docs/design-decisions.md) | Why the pipeline is built this way, with the measurement behind each choice |
 
-Evaluation reports and discussion are in [results/](results/).
+Evaluation reports and discussion are in [results/](results/):
+
+| Report | Contents |
+|---|---|
+| [milestone1_discussion.md](results/milestone1_discussion.md) | BM25 versus semantic, with per-query analysis |
+| [milestone2_discussion.md](results/milestone2_discussion.md) | Model choice, prompt variants, RAG evaluation |
+| [final_discussion.md](results/final_discussion.md) | Scaling, model comparison, and the cloud deployment plan |
 
 ## How it works
 
@@ -189,7 +199,8 @@ python src/rag_pipeline.py --query "..." --model ollama:llama3.1:8b
 ## Evaluation
 
 ```bash
-python src/evaluate.py            # both reports, ~2 min
+python src/evaluate.py                  # retrieval and RAG reports, ~2 min
+python src/evaluate.py --mode compare   # two models on identical context, ~1 min
 ```
 
 Writes [results/milestone1_retrieval_comparison.md](results/milestone1_retrieval_comparison.md)
@@ -201,9 +212,21 @@ The headline finding: **BM25 and semantic search share only 0.2 of their top 5
 results on average** across the 10-query set. They are almost entirely
 complementary, which is the empirical case for hybrid retrieval.
 
-Discussion and analysis:
-[milestone1_discussion.md](results/milestone1_discussion.md),
-[milestone2_discussion.md](results/milestone2_discussion.md).
+### Model comparison
+
+`--mode compare` retrieves **once per query** and sends the identical context to
+both models, so the model is the only variable.
+
+| Model | Grounded | Follows exclusion rule | Mean latency |
+|---|---|---|---|
+| `llama-3.3-70b-versatile` | yes | **yes** | **0.87 s** |
+| `openai/gpt-oss-20b` | yes | no | 1.20 s |
+
+Both stayed grounded across five queries. Llama is the default: 27% faster, and
+it reliably states which constraint each rejected product failed. GPT-OSS
+produces richer markdown comparison tables but omitted the exclusions the prompt
+asked for. Full outputs in
+[final_model_comparison.md](results/final_model_comparison.md).
 
 ## Optional: live web search
 

@@ -61,6 +61,7 @@ class BM25Search:
     """
 
     def __init__(self, doc_ids, tokenized_corpus, k1=1.5, b=0.75):
+        """Build the index. See the class docstring for parameters."""
         if len(doc_ids) != len(tokenized_corpus):
             raise ValueError(
                 f"doc_ids ({len(doc_ids)}) and tokenized_corpus "

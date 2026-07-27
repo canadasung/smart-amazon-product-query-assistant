@@ -219,6 +219,7 @@ class RAGPipeline:
         retriever_name="",
         use_web_search=False,
     ):
+        """Assemble the pipeline. See the class docstring for parameters."""
         self.retriever = retriever
         self.llm = llm if llm is not None else get_llm(model_name)
         self.prompt = prompt
