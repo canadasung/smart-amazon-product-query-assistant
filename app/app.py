@@ -27,6 +27,7 @@ The RAG tab additionally needs GROQ_API_KEY in .env (see .env.example), or a
 local model selected from the Model dropdown.
 """
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -38,6 +39,33 @@ from pathlib import Path
 #
 # Must be set before pyarrow is imported, so it precedes every other import.
 os.environ.setdefault("ARROW_DEFAULT_MEMORY_POOL", "system")
+
+
+# Streamlit's file watcher walks every loaded module looking for local sources,
+# calling hasattr(m, "__path__") on each. `transformers` resolves attributes
+# lazily, so that innocuous check imports its vision submodules (vitmatte,
+# vitpose, yolos, zoedepth), which require torchvision. We do not install
+# torchvision because MiniLM is text-only, so each check fails and Streamlit
+# logs a full traceback: 95 of them per session.
+#
+# The failure is harmless (Streamlit catches it) and the modules are unrelated
+# to this project, so the noise is suppressed rather than a large unused
+# dependency installed. Hot reload keeps working.
+#
+# A filter is used rather than setLevel because streamlit.logger.get_logger()
+# calls setLevel() when it registers a logger, which would overwrite ours
+# depending on import order. Filters are not reset that way.
+class _DropModulePathWarnings(logging.Filter):
+    """Drop the watcher's 'Examining the path of X raised:' tracebacks."""
+
+    def filter(self, record):
+        """Return False for the watcher's module-path warnings."""
+        return "Examining the path of" not in str(record.msg)
+
+
+logging.getLogger("streamlit.watcher.local_sources_watcher").addFilter(
+    _DropModulePathWarnings()
+)
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
