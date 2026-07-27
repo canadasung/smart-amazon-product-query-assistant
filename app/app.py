@@ -27,8 +27,17 @@ The RAG tab additionally needs GROQ_API_KEY in .env (see .env.example), or a
 local model selected from the Model dropdown.
 """
 
+import os
 import sys
 from pathlib import Path
+
+# PyArrow's default mimalloc allocator segfaults in `mi_thread_init` when an
+# Arrow compute kernel first runs on a Streamlit ScriptRunner thread, which is
+# where every query executes. Verified: without this the app dies with
+# SIGSEGV on the first search; with it, searches complete normally.
+#
+# Must be set before pyarrow is imported, so it precedes every other import.
+os.environ.setdefault("ARROW_DEFAULT_MEMORY_POOL", "system")
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
