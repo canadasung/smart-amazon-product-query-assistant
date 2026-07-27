@@ -46,6 +46,10 @@ rubric item: the whole pipeline rebuilds from nothing with three commands.
    it runs only when the question needs it.
 7. **Two hosted models compared on identical context**, plus a local option
    with no quota.
+8. **Scope gating and PII redaction.** Off-topic questions are refused on the
+   retrieval score before the model is called, so they cost no quota, and
+   contact details reviewers volunteered are stripped from review text before it
+   reaches the prompt rather than being forbidden by a rule.
 
 ## Documentation
 

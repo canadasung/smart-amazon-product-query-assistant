@@ -1,8 +1,9 @@
 """Retrieval-augmented generation over the Amazon product corpus.
 
-Four stages, kept separate so each can be swapped or measured on its own:
+Four stages, kept separate so each can be swapped or measured on its own, behind
+a gate that decides whether they run at all:
 
-    retrieve  ->  build context  ->  fill prompt  ->  generate
+    (scope gate)  ->  retrieve  ->  build context  ->  fill prompt  ->  generate
 
 Because ``BM25Search``, ``SemanticSearch``, and ``HybridSearch`` all expose the
 same ``search(query, k) -> [(parent_asin, score)]`` interface, the pipeline is
