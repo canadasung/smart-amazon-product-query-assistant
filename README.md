@@ -309,7 +309,7 @@ src/
   evaluate.py         generates the evaluation reports
 
 app/app.py            Streamlit app, Search and RAG tabs
-tests/                115 tests, no network required
+tests/                138 tests, no network required
 notebooks/            exploration.ipynb, milestone2_rag.ipynb
 docs/                 concept and design documentation
 results/              evaluation reports and discussion
@@ -321,7 +321,7 @@ data/processed/       derived artifacts, gitignored
 ## Testing and linting
 
 ```bash
-pytest tests/ -q                 # 115 tests, under 4 seconds
+pytest tests/ -q                 # 138 tests, under 4 seconds
 ruff check src/ tests/ app/
 ruff format --check src/ tests/ app/
 ```

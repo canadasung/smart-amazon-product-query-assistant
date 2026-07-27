@@ -1,7 +1,7 @@
 # Final Discussion
 
 Corpus: 231,568 products from 6,753,220 reviews, spanning Appliances and Video
-Games. Pipeline in `src/`, app in `app/app.py`, 115 tests, `ruff` clean.
+Games. Pipeline in `src/`, app in `app/app.py`, 138 tests, `ruff` clean.
 
 ---
 
@@ -306,9 +306,9 @@ Specific cleanups made during this milestone:
 - **Made `--query` search instead of rebuild** on `bm25.py` and `semantic.py`.
   Previously a query triggered a full rebuild, which for `semantic.py` meant a
   40-minute re-embed that also overwrote the index.
-- **115 tests**, covering the parts that fail silently: tokenization, document
-  construction, corpus invariants, fusion arithmetic, staleness guards, and tool
-  gating. No network required; they run in under 4 seconds.
+- **138 tests**, covering the parts that fail silently: tokenization, document
+  construction, corpus invariants, fusion arithmetic, staleness guards, tool
+  gating, and the scope and redaction safety gates. No network required; they run in under 4 seconds.
 
 ---
 
