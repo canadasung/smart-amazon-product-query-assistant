@@ -23,6 +23,7 @@ Run one query from the command line:
 """
 
 import argparse
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -38,7 +39,7 @@ from llm import get_llm
 from prompts import DEFAULT_PROMPT, get_prompt
 from semantic import SemanticSearch
 from tools import search_block
-from utils import LLM_MODEL, PRODUCTS_FILE
+from utils import LLM_MODEL, PRODUCTS_FILE, SCOPE_MIN_SCORE
 
 # Reviews per product in the context. Documents hold up to 20, but generation
 # quality did not need them and every extra review costs prompt tokens.
@@ -47,6 +48,31 @@ CONTEXT_REVIEWS = 2
 # Characters per review in the context. Long enough to carry an opinion, short
 # enough that five products stay near 600 tokens.
 CONTEXT_REVIEW_CHARS = 180
+
+# Contact details reviewers volunteered in their own review text. Measured on
+# this corpus: 282 documents carry an email address and 112 a phone number, out
+# of 231,568. Some are business support lines, but many are personal accounts
+# posted while complaining about a return.
+#
+# These are stripped before the text enters the prompt rather than being handled
+# by a prompt rule, because a rule asks the model to hold the address and
+# decline to repeat it, which is strictly weaker than never sending it.
+#
+# The phone pattern requires an explicit separator. Without one it matches bare
+# 10-digit runs, and this corpus is full of model and part numbers.
+REDACTION_PATTERNS = (
+    re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+    re.compile(r"\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b"),
+)
+
+REDACTION_MARKER = "[contact detail removed]"
+
+# Returned instead of calling the model when a query is out of scope.
+OUT_OF_SCOPE_ANSWER = (
+    "I can only help with product search over this Amazon catalogue "
+    "(Appliances and Video Games). Try asking about a product, a problem with "
+    "one, or what to buy for a particular need."
+)
 
 RETRIEVERS = {
     "bm25": BM25Search,
@@ -108,6 +134,10 @@ class RAGAnswer:
         Size of the context block, for token budgeting.
     used_web_search : bool
         Whether live web results were appended to the context.
+    scope_reason : str
+        Why the scope gate refused, empty when the query was answered. Kept
+        separate from `answer` so the refusal text stays user-facing and the
+        threshold detail stays diagnostic.
     retrieval_s, generation_s : float
         Stage timings, kept separate so a slow answer can be attributed.
     """
@@ -120,6 +150,7 @@ class RAGAnswer:
     retriever: str = ""
     context_chars: int = 0
     used_web_search: bool = False
+    scope_reason: str = ""
     retrieval_s: float = 0.0
     generation_s: float = 0.0
 
@@ -127,6 +158,106 @@ class RAGAnswer:
     def elapsed_s(self):
         """Total time across retrieval and generation."""
         return round(self.retrieval_s + self.generation_s, 2)
+
+
+def redact(text):
+    """Strip volunteered contact details out of review text.
+
+    Parameters
+    ----------
+    text : str
+        Review text, before it is placed in the prompt context.
+
+    Returns
+    -------
+    str
+        The text with email addresses and phone numbers replaced by
+        :data:`REDACTION_MARKER`.
+
+    Notes
+    -----
+    Applied to review text only, never to titles or metadata, so a product
+    legitimately named after a domain is untouched.
+
+    Examples
+    --------
+    >>> redact("email me at a@b.com or call 555-123-4567")
+    'email me at [contact detail removed] or call [contact detail removed]'
+    >>> redact("part W10195416 fits model 1234567890")
+    'part W10195416 fits model 1234567890'
+    """
+    for pattern in REDACTION_PATTERNS:
+        text = pattern.sub(REDACTION_MARKER, text)
+    return text
+
+
+def _semantic_retriever(retriever):
+    """Find the semantic retriever inside whatever retriever was configured.
+
+    Parameters
+    ----------
+    retriever : object
+        A ``BM25Search``, ``SemanticSearch``, or ``HybridSearch``.
+
+    Returns
+    -------
+    SemanticSearch or None
+        The semantic component, or ``None`` if there is not one.
+    """
+    if isinstance(retriever, SemanticSearch):
+        return retriever
+    return getattr(retriever, "semantic", None)
+
+
+def in_scope(retriever, query, min_score=SCOPE_MIN_SCORE):
+    """Decide whether a query is about this product corpus at all.
+
+    Parameters
+    ----------
+    retriever : object
+        The configured retriever. Only its semantic component is consulted.
+    query : str
+        The user's question.
+    min_score : float, optional
+        Cosine below which the query is treated as out of scope. Default is
+        :data:`utils.SCOPE_MIN_SCORE`.
+
+    Returns
+    -------
+    tuple of (bool, str)
+        Whether to answer, and a short reason suitable for display.
+
+    Notes
+    -----
+    Deterministic, and checked before the model is called, so an off-topic
+    question costs no Groq quota. The prompt's scope rule is the backstop for
+    queries that clear the threshold but still are not really about shopping.
+
+    The score has to come from the semantic retriever directly. Neither fusion
+    method produces a usable one: RRF emits ``1 / (60 + rank)``, so its top
+    score is ``1/61`` whether the match is perfect or worthless, and weighted
+    fusion min-max normalizes, which maps the top result to ``1.0`` by
+    construction. Both discard the absolute scale this test needs.
+
+    BM25 alone has no bounded score either, so in BM25-only mode the check is
+    skipped and the query is allowed through. Failing open is deliberate:
+    refusing everything would break that mode outright.
+    """
+    semantic = _semantic_retriever(retriever)
+    if semantic is None:
+        return True, "scope check skipped (no semantic retriever)"
+
+    hits = semantic.search(query, k=1)
+    if not hits:
+        return False, "nothing retrieved"
+
+    top = hits[0][1]
+    if top < min_score:
+        return (
+            False,
+            f"top match scored {top:.2f}, below the {min_score:.2f} scope threshold",
+        )
+    return True, f"top match scored {top:.2f}"
 
 
 def build_context(rows, reviews=CONTEXT_REVIEWS, review_chars=CONTEXT_REVIEW_CHARS):
@@ -152,6 +283,9 @@ def build_context(rows, reviews=CONTEXT_REVIEWS, review_chars=CONTEXT_REVIEW_CHA
     Prices and ratings are stated explicitly, including when absent, because a
     model that cannot see "price not listed" will guess at one. That is exactly
     the failure measured on this corpus.
+
+    Review text passes through :func:`redact` on the way in, so contact details
+    reviewers volunteered never reach the prompt.
     """
     blocks = []
     for row in rows:
@@ -175,7 +309,9 @@ def build_context(rows, reviews=CONTEXT_REVIEWS, review_chars=CONTEXT_REVIEW_CHA
         if "\nReviews:\n" in text:
             lines = []
             for line in text.split("\nReviews:\n", 1)[1].split("\n- ")[:reviews]:
-                line = line.lstrip("- ").strip()
+                # Redact before truncating. The other order can cut an address
+                # in half, leaving a fragment the pattern no longer matches.
+                line = redact(line.lstrip("- ").strip())
                 if line:
                     lines.append(f"  - {line[:review_chars]}")
             if lines:
@@ -331,8 +467,28 @@ class RAGPipeline:
         -------
         RAGAnswer
             The generated answer with its sources and timings.
+
+        Notes
+        -----
+        The scope check runs before retrieval, not after, so an off-topic query
+        skips both the BM25 scan and the model call. It costs one encode plus a
+        top-1 FAISS lookup, a few milliseconds against a generation of roughly
+        one second.
         """
         started = time.perf_counter()
+
+        allowed, scope_reason = in_scope(self.retriever, query)
+        if not allowed:
+            return RAGAnswer(
+                query=query,
+                answer=OUT_OF_SCOPE_ANSWER,
+                model=self.model_name,
+                prompt=self.prompt,
+                retriever=self.retriever_name,
+                scope_reason=scope_reason,
+                retrieval_s=round(time.perf_counter() - started, 2),
+            )
+
         rows = self.retrieve(query, k=k)
         retrieval_s = time.perf_counter() - started
 
