@@ -104,6 +104,31 @@ than the model's 131,072-token window, and would take about 2.4 hours to process
 per query. Retrieval is cheap and shallow enough to look at everything; the model
 is expensive and deep enough to reason about a handful.
 
+## Project structure
+
+```
+src/
+  utils.py            paths, config, tokenizer, corpus manifest and fingerprint
+  download_data.py    download, merge, build documents, validate the corpus
+  bm25.py             BM25 retrieval
+  semantic.py         MiniLM embeddings plus FAISS
+  hybrid.py           RRF and weighted fusion
+  llm.py              model access, Groq or local Ollama
+  prompts.py          three prompt variants
+  rag_pipeline.py     retrieve -> context -> prompt -> generate
+  tools.py            Tavily web search, gated and provenance-separated
+  evaluate.py         generates the evaluation reports
+
+app/app.py            Streamlit app, Search and RAG tabs
+tests/                138 tests, no network required
+notebooks/            exploration.ipynb, milestone2_rag.ipynb
+docs/                 concept and design documentation
+results/              evaluation reports and discussion
+data/queries.csv      the 10-query evaluation set (tracked)
+data/raw/             downloads, gzipped, gitignored
+data/processed/       derived artifacts, gitignored
+```
+
 ## Installation
 
 Retrieval needs **no API keys**. The RAG features need one.
@@ -290,31 +315,6 @@ and the app shows a notice when an answer contains live results.
 
 Rationale in [docs/rag-concepts.md](docs/rag-concepts.md) Part 8 and
 [docs/design-decisions.md](docs/design-decisions.md) section 11.
-
-## Project structure
-
-```
-src/
-  utils.py            paths, config, tokenizer, corpus manifest and fingerprint
-  download_data.py    download, merge, build documents, validate the corpus
-  bm25.py             BM25 retrieval
-  semantic.py         MiniLM embeddings plus FAISS
-  hybrid.py           RRF and weighted fusion
-  llm.py              model access, Groq or local Ollama
-  prompts.py          three prompt variants
-  rag_pipeline.py     retrieve -> context -> prompt -> generate
-  tools.py            Tavily web search, gated and provenance-separated
-  evaluate.py         generates the evaluation reports
-
-app/app.py            Streamlit app, Search and RAG tabs
-tests/                138 tests, no network required
-notebooks/            exploration.ipynb, milestone2_rag.ipynb
-docs/                 concept and design documentation
-results/              evaluation reports and discussion
-data/queries.csv      the 10-query evaluation set (tracked)
-data/raw/             downloads, gzipped, gitignored
-data/processed/       derived artifacts, gitignored
-```
 
 ## Testing and linting
 
