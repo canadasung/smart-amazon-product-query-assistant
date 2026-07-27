@@ -235,7 +235,7 @@ def record_feedback(query, mode, asin, verdict):
     query : str
         The query that produced the result.
     mode : str
-        Retriever used, ``"BM25"`` or ``"Semantic"``.
+        Retriever used: ``"BM25"``, ``"Semantic"``, or ``"Hybrid"``.
     asin : str
         Product judged.
     verdict : str
@@ -377,6 +377,9 @@ def render_rag_tab():
             st.error(str(exc))
             return
         except Exception as exc:  # noqa: BLE001 - surface any provider failure
+            # Clear the previous answer, otherwise a stale result stays on screen
+            # looking like it came from the run that just failed.
+            st.session_state.pop("rag_result", None)
             st.error(
                 f"Generation failed: {type(exc).__name__}: {exc}\n\n"
                 "Check the LLM layer independently with `python src/llm.py --all`."
@@ -430,8 +433,14 @@ def render_search_tab(metadata, all_categories):
     all_categories : list of str
         Categories present in the corpus.
     """
+    # Streamlit renders every tab's body on every run, and the sidebar is global,
+    # so these controls stay visible while the RAG tab is active. Label the scope
+    # rather than let them look like they apply to both.
     with st.sidebar:
-        st.header("Search settings")
+        st.header("Search tab settings")
+        st.caption(
+            "These affect the Search tab only. The RAG tab has its own controls."
+        )
         mode = st.radio(
             "Retriever",
             ["BM25", "Semantic", "Hybrid"],

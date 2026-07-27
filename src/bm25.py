@@ -244,15 +244,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--products", default=PRODUCTS_FILE, help="products Parquet")
     parser.add_argument("--out", default=TOKENIZED_CORPUS_FILE, help="output Parquet")
-    parser.add_argument("--query", help="optional smoke-test query after building")
+    parser.add_argument("--query", help="search the saved index instead of rebuilding")
+    parser.add_argument(
+        "--build",
+        action="store_true",
+        help="rebuild even when --query is given, then run the query as a smoke test",
+    )
     args = parser.parse_args()
 
-    print(f"Building BM25 index from {args.products}")
-    index = BM25Search.from_products(args.products)
-    print(f"  indexed {len(index):,} documents")
-
-    index.save(args.out)
-    print(f"  saved tokenized corpus to {args.out}")
+    # A bare --query searches the existing index. Rebuilding on every search
+    # would overwrite the tokenized corpus and cost 35 seconds for a result the
+    # saved index can produce immediately.
+    if args.query and not args.build:
+        index = BM25Search.load(args.out)
+        print(f"Loaded {len(index):,} documents from {args.out}")
+    else:
+        print(f"Building BM25 index from {args.products}")
+        index = BM25Search.from_products(args.products)
+        print(f"  indexed {len(index):,} documents")
+        index.save(args.out)
+        print(f"  saved tokenized corpus to {args.out}")
 
     if args.query:
         print(f"\nTop 5 for {args.query!r}:")

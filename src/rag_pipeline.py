@@ -53,6 +53,35 @@ RETRIEVERS = {
     "hybrid": HybridSearch,
 }
 
+# Metadata is read-only and identical for every pipeline, so it is cached at
+# module level rather than per instance. The app caches a pipeline per
+# (retriever, model, prompt) combination, 27 in total; a per-instance copy would
+# duplicate 35 MB each time, up to 1.0 GB of identical DataFrames.
+_METADATA = None
+
+
+def load_product_metadata():
+    """Return the shared product metadata table, loading it once per process.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Indexed by ``parent_asin``, with the columns the context builder needs.
+    """
+    global _METADATA
+    if _METADATA is None:
+        _METADATA = pd.read_parquet(
+            PRODUCTS_FILE,
+            columns=[
+                "parent_asin",
+                "product_title",
+                "source_category",
+                "price",
+                "avg_rating",
+            ],
+        ).set_index("parent_asin")
+    return _METADATA
+
 
 @dataclass
 class RAGAnswer:
@@ -187,7 +216,6 @@ class RAGPipeline:
         self.prompt = prompt
         self.model_name = model_name
         self.retriever_name = retriever_name or type(retriever).__name__
-        self._metadata = None
 
     @classmethod
     def load(cls, retriever="hybrid", model=LLM_MODEL, prompt=DEFAULT_PROMPT, **kwargs):
@@ -228,19 +256,8 @@ class RAGPipeline:
 
     @property
     def metadata(self):
-        """Product metadata, loaded on first use."""
-        if self._metadata is None:
-            self._metadata = pd.read_parquet(
-                PRODUCTS_FILE,
-                columns=[
-                    "parent_asin",
-                    "product_title",
-                    "source_category",
-                    "price",
-                    "avg_rating",
-                ],
-            ).set_index("parent_asin")
-        return self._metadata
+        """Product metadata, shared across all pipelines in this process."""
+        return load_product_metadata()
 
     def retrieve(self, query, k=5):
         """Retrieve products and attach the fields the context needs.

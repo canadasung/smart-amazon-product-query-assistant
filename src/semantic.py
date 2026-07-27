@@ -359,18 +359,31 @@ def main():
     parser.add_argument("--ids-out", default=FAISS_DOC_IDS_FILE, help="doc id Parquet")
     parser.add_argument("--device", default=None, help="cpu, mps, or cuda")
     parser.add_argument("--batch-size", type=int, default=256)
-    parser.add_argument("--query", help="optional smoke-test query after building")
+    parser.add_argument("--query", help="search the saved index instead of rebuilding")
+    parser.add_argument(
+        "--build",
+        action="store_true",
+        help="re-embed even when --query is given (about 40 minutes)",
+    )
     args = parser.parse_args()
 
-    print(f"Embedding documents from {args.products} on {resolve_device(args.device)}")
-    index = SemanticSearch.from_products(
-        args.products, device=args.device, batch_size=args.batch_size
-    )
-    print(f"  indexed {len(index):,} documents, dim {index.index.d}")
-
-    index.save(args.index_out, args.ids_out)
-    print(f"  saved index to {args.index_out}")
-    print(f"  saved doc ids to {args.ids_out}")
+    # A bare --query searches the existing index. Re-embedding on every search
+    # would cost about 40 minutes for a result the saved index returns in
+    # milliseconds, and would overwrite faiss.index in the process.
+    if args.query and not args.build:
+        index = SemanticSearch.load(args.index_out, args.ids_out)
+        print(f"Loaded {len(index):,} documents from {args.index_out}")
+    else:
+        print(
+            f"Embedding documents from {args.products} on {resolve_device(args.device)}"
+        )
+        index = SemanticSearch.from_products(
+            args.products, device=args.device, batch_size=args.batch_size
+        )
+        print(f"  indexed {len(index):,} documents, dim {index.index.d}")
+        index.save(args.index_out, args.ids_out)
+        print(f"  saved index to {args.index_out}")
+        print(f"  saved doc ids to {args.ids_out}")
 
     if args.query:
         print(f"\nTop 5 for {args.query!r}:")
