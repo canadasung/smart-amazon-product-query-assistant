@@ -109,4 +109,5 @@ def test_importing_llm_module_does_no_credential_work(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     import importlib
 
-    importlib.reload(llm_module)  # must not raise
+    reloaded = importlib.reload(llm_module)  # must not raise
+    assert hasattr(reloaded, "get_llm")

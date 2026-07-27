@@ -37,7 +37,7 @@ rubric item: the whole pipeline rebuilds from nothing with three commands.
    hashing the corpus takes 1.5 seconds.
 4. **Corpus validation and unit tests.** `validate_corpus()` checks invariants
    before the expensive indexing stages run, and caught two real bugs on its
-   first run. 101 tests run in under 4 seconds with no network.
+   first run. 115 tests run in under 4 seconds with no network.
 5. **Hybrid retrieval with two fusion methods**, Reciprocal Rank Fusion and
    weighted score normalization.
 6. **Live web search** for what a fixed 2023 snapshot cannot answer, gated so
@@ -55,6 +55,7 @@ Written as learning notes. Every figure in them was measured on the real corpus.
 | [docs/retrieval-concepts.md](docs/retrieval-concepts.md) | How BM25, semantic search, and hybrid fusion work, from first principles |
 | [docs/rag-concepts.md](docs/rag-concepts.md) | The four RAG stages, context building, prompt design, and what RAG cannot fix |
 | [docs/design-decisions.md](docs/design-decisions.md) | Why the pipeline is built this way, with the measurement behind each choice |
+| [docs/amazon-reviews-2023.md](docs/amazon-reviews-2023.md) | The dataset itself: per-category sizes, schemas, and five data traps |
 
 Evaluation reports and discussion are in [results/](results/):
 
@@ -282,7 +283,7 @@ src/
   evaluate.py         generates the evaluation reports
 
 app/app.py            Streamlit app, Search and RAG tabs
-tests/                101 tests, no network required
+tests/                115 tests, no network required
 notebooks/            exploration.ipynb, milestone2_rag.ipynb
 docs/                 concept and design documentation
 results/              evaluation reports and discussion
@@ -294,7 +295,7 @@ data/processed/       derived artifacts, gitignored
 ## Testing and linting
 
 ```bash
-pytest tests/ -q                 # 101 tests, under 4 seconds
+pytest tests/ -q                 # 115 tests, under 4 seconds
 ruff check src/ tests/ app/
 ruff format --check src/ tests/ app/
 ```

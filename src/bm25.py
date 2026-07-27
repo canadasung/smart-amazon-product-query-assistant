@@ -214,7 +214,7 @@ class BM25Search:
         scores = self.bm25.get_scores(tokens)
         k = min(k, len(scores))
 
-        # argpartition finds the top k without fully sorting 94k scores
+        # argpartition finds the top k without fully sorting all 231,568 scores
         top = np.argpartition(scores, -k)[-k:]
         top = top[np.argsort(scores[top])[::-1]]
 

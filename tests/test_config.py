@@ -100,7 +100,8 @@ def test_check_fingerprint_passes_on_match(monkeypatch, tmp_path):
     manifest.write_text('{"categories": ["Appliances"], "n_products": 94319}')
     monkeypatch.setattr(utils, "MANIFEST_FILE", manifest)
 
-    check_fingerprint("Appliances@94319", "BM25 index")
+    # Returns None on success. The assertion is that it does not raise.
+    assert check_fingerprint("Appliances@94319", "BM25 index") is None
 
 
 def test_check_fingerprint_tolerates_missing_manifest(monkeypatch, tmp_path):
@@ -110,7 +111,7 @@ def test_check_fingerprint_tolerates_missing_manifest(monkeypatch, tmp_path):
     guard, which is why download_data.py always rewrites it.
     """
     monkeypatch.setattr(utils, "MANIFEST_FILE", tmp_path / "does_not_exist.json")
-    check_fingerprint("anything@1", "BM25 index")
+    assert check_fingerprint("anything@1", "BM25 index") is None
 
 
 # --- content hashing -------------------------------------------------------
@@ -157,7 +158,8 @@ def test_check_fingerprint_accepts_pre_hash_index(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(utils, "MANIFEST_FILE", manifest)
 
-    check_fingerprint("Appliances@94319", "BM25 index")  # no #sha, must not raise
+    # No #sha on the stored side, so only categories and count are compared.
+    assert check_fingerprint("Appliances@94319", "BM25 index") is None
 
 
 def test_check_fingerprint_still_rejects_pre_hash_index_on_real_mismatch(

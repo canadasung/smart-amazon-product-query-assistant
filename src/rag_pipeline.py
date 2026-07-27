@@ -205,9 +205,10 @@ class RAGPipeline:
 
     Notes
     -----
-    Product metadata is loaded once (41 MB) while document text is queried on
-    demand for the handful of retrieved products, because the text column alone
-    is 296 MB and only a few rows are ever needed per query.
+    Product metadata (35 MB) is shared across all pipelines in the process via
+    ``load_product_metadata``, while document text is queried on demand for the
+    handful of retrieved products, because that column alone is 296 MB and only
+    a few rows are needed per query.
     """
 
     def __init__(
