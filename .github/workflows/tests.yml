@@ -1,0 +1,62 @@
+name: tests
+
+# Runs on every push and pull request. The suite needs no data files, no API
+# keys, and no network, so CI can verify the whole thing without downloading the
+# 1.2 GB corpus or holding any secrets.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # A new push to the same branch cancels an in-flight run, so queued jobs do not
+  # pile up while iterating.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      # torch must be installed from the CPU-only index first. The default PyPI
+      # wheel bundles CUDA and is roughly 2.5 GB; the CPU wheel is about 200 MB.
+      # `langchain-ollama` pulls torch in transitively, so it is unavoidable even
+      # though no test performs inference.
+      - name: Install CPU-only torch
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        run: ruff check src/ tests/ app/
+
+      - name: Format check
+        run: ruff format --check src/ tests/ app/
+
+      # No NLTK corpus is downloaded on purpose. `utils._load_stopwords` falls
+      # back to a bundled list when the corpus is missing, and this run verifies
+      # that a fresh clone works without a download step. Removing this comment
+      # and adding `nltk.download` would hide a real reproducibility guarantee.
+      - name: Tests
+        run: pytest tests/ -q
+
+      # Catches the failure mode that is invisible to unit tests: a documented
+      # command that no longer exists or has lost a flag.
+      - name: Verify every CLI still parses
+        run: |
+          for m in download_data bm25 semantic hybrid llm rag_pipeline tools evaluate; do
+            python src/$m.py --help > /dev/null || exit 1
+          done
+          echo "all CLIs parse"

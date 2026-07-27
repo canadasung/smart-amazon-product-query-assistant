@@ -6,6 +6,7 @@ two must be produced by the same function. Tokenizing them differently degrades
 retrieval silently, with no error raised.
 """
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -190,7 +191,48 @@ MANIFEST_FILE = PROCESSED_DATA_DIR / "corpus_manifest.json"
 # different category list cannot be silently searched through a stale index.
 
 
-def write_manifest(categories, n_products, n_reviews, limit=None, path=MANIFEST_FILE):
+def corpus_content_hash(path=None, batch_size=20_000):
+    """Hash the document text of a corpus.
+
+    Parameters
+    ----------
+    path : pathlib.Path or None, optional
+        Products Parquet file. None resolves to ``PRODUCTS_FILE``.
+    batch_size : int, optional
+        Rows read per batch, to bound memory. Default is 20,000.
+
+    Returns
+    -------
+    str or None
+        A 12-character hex digest, or None if the file does not exist.
+
+    Notes
+    -----
+    Order-independent: each document is hashed, the digests are sorted, and the
+    sorted sequence is hashed. Parquet row order is not guaranteed stable across
+    rebuilds, and both indexes store their ``doc_id`` mapping explicitly, so a
+    reordered corpus is not stale and must not trigger a spurious rebuild.
+
+    Costs about 1.5 seconds for 231,568 documents, against roughly 40 minutes to
+    re-embed them, so it is cheap insurance.
+    """
+    import pyarrow.parquet as pq
+
+    path = Path(PRODUCTS_FILE if path is None else path)
+    if not path.exists():
+        return None
+
+    digests = []
+    for batch in pq.ParquetFile(path).iter_batches(
+        batch_size=batch_size, columns=["doc_text"]
+    ):
+        for text in batch.column(0).to_pylist():
+            digests.append(hashlib.sha256((text or "").encode()).digest())
+    digests.sort()
+    return hashlib.sha256(b"".join(digests)).hexdigest()[:12]
+
+
+def write_manifest(categories, n_products, n_reviews, limit=None, path=None):
     """Record what the built corpus contains.
 
     Parameters
@@ -203,39 +245,49 @@ def write_manifest(categories, n_products, n_reviews, limit=None, path=MANIFEST_
         Number of review rows the products were aggregated from.
     limit : int or None, optional
         Per-category product cap used, if any. ``None`` means no cap.
-    path : pathlib.Path, optional
-        Destination JSON file.
+    path : pathlib.Path or None, optional
+        Destination JSON file. None resolves to ``MANIFEST_FILE`` at call time.
 
     Returns
     -------
     dict
         The manifest that was written.
+
+    Notes
+    -----
+    `path` defaults to None rather than to ``MANIFEST_FILE`` directly, because a
+    default argument binds once at import and could not then be redirected.
     """
+    path = MANIFEST_FILE if path is None else path
     manifest = {
         "categories": sorted(categories),
         "n_products": int(n_products),
         "n_reviews": int(n_reviews),
         "limit": limit,
         "embedding_model": EMBEDDING_MODEL,
+        # Catches a build_document or tokenizer change that leaves the category
+        # list and product count untouched, which categories@count cannot see.
+        "doc_text_sha": corpus_content_hash(),
     }
     Path(path).write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
 
-def read_manifest(path=MANIFEST_FILE):
+def read_manifest(path=None):
     """Load the corpus manifest.
 
     Parameters
     ----------
-    path : pathlib.Path, optional
-        Manifest JSON file.
+    path : pathlib.Path or None, optional
+        Manifest JSON file. None resolves to ``MANIFEST_FILE`` at call time, so
+        the constant can be redirected (in tests, or for a second corpus).
 
     Returns
     -------
     dict or None
         The manifest, or None if it does not exist.
     """
-    path = Path(path)
+    path = Path(MANIFEST_FILE if path is None else path)
     return json.loads(path.read_text()) if path.exists() else None
 
 
@@ -250,12 +302,22 @@ def corpus_fingerprint(manifest=None):
     Returns
     -------
     str or None
-        ``"cat1+cat2@n_products"``, or None if no manifest exists.
+        ``"cat1+cat2@n_products#doc_text_sha"``, or None if no manifest exists.
+        The ``#sha`` suffix is omitted for manifests written before content
+        hashing existed.
+
+    Notes
+    -----
+    The ``categories@count`` part catches a changed category list. The ``#sha``
+    part catches a changed ``build_document`` or tokenizer, which leaves both
+    the category list and the product count identical.
     """
     manifest = manifest if manifest is not None else read_manifest()
     if manifest is None:
         return None
-    return f"{'+'.join(manifest['categories'])}@{manifest['n_products']}"
+    base = f"{'+'.join(manifest['categories'])}@{manifest['n_products']}"
+    sha = manifest.get("doc_text_sha")
+    return f"{base}#{sha}" if sha else base
 
 
 def check_fingerprint(stored, what):
@@ -277,10 +339,20 @@ def check_fingerprint(stored, what):
     -----
     Missing fingerprints on either side are tolerated with no error, so indexes
     built before manifests existed still load.
+
+    An index saved before content hashing existed carries no ``#sha`` suffix.
+    Rather than forcing a needless rebuild, only the parts both sides carry are
+    compared. Re-saving such an index upgrades it to the full fingerprint.
     """
     current = corpus_fingerprint()
     if stored is None or current is None or stored == current:
         return
+
+    # Compare only what both fingerprints carry, so an older index without a
+    # content hash is still checked on categories and product count.
+    if "#" not in stored and stored == current.split("#", 1)[0]:
+        return
+
     raise RuntimeError(
         f"{what} was built from corpus '{stored}' but the current corpus is "
         f"'{current}'. Rebuild the index, or restore the matching corpus."
@@ -292,9 +364,35 @@ EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDING_DIM = 384
 
 # all-MiniLM-L6-v2 silently truncates input beyond this many word-piece tokens.
-# About 40 percent of our documents exceed it, so only the leading portion of a
-# long document influences its vector. BM25 has no such limit.
+# 47.8 percent of our documents exceed it (39.9% Appliances, 53.3% Video
+# Games), so for nearly half the corpus only the leading portion influences
+# the vector. BM25 has no such limit and reads every word.
 EMBEDDING_MAX_TOKENS = 256
+
+# --- language models -------------------------------------------------------
+# Both hosted models are served by Groq and share one GROQ_API_KEY. The
+# "openai/" prefix names the model's origin, not the endpoint: GPT-OSS is
+# OpenAI's open-weights model, so no OpenAI account is involved.
+LLM_MODEL = "llama-3.3-70b-versatile"
+LLM_COMPARISON_MODEL = "openai/gpt-oss-20b"
+
+# Local fallback. The "ollama:" prefix selects the provider; no key is needed.
+# Groq's free tier allows roughly 22 full RAG calls per day at our context
+# sizes, so iterate locally and spend hosted quota on final runs.
+LLM_LOCAL_MODEL = "ollama:llama3.1:8b"
+
+# Deterministic by default. Milestone 2 Step 4 compares prompt variants, and
+# sampling noise would make it impossible to tell whether an output changed
+# because the prompt improved or because the dice rolled differently. This is
+# not a hard guarantee with hosted models, but it removes the dominant source.
+LLM_TEMPERATURE = 0.0
+
+# Ollama defaults to a 2048-token context REGARDLESS of what the model supports,
+# and silently truncates anything longer. Measured: a 7,673-token prompt had
+# 5,623 tokens discarded with no warning, and the model answered from the
+# remaining fragment. Our top-5 RAG contexts average about 4,000 tokens and peak
+# above 6,000, so this must be set explicitly. Ignored by hosted providers.
+LLM_NUM_CTX = 8192
 
 # --- tokenization ----------------------------------------------------------
 _HTML_TAG = re.compile(r"<[^>]+>")

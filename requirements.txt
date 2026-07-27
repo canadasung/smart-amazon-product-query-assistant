@@ -14,11 +14,11 @@ torch                  # imported directly by semantic.resolve_device
 faiss-cpu              # vector index for semantic search
 nltk                   # stopwords / tokenization for BM25 preprocessing
 
-# --- LLM + RAG (Milestone 2 onward, not imported yet) ---
-langchain-core         # Document class, if we adopt the LangChain retrievers
+# --- LLM + RAG (Milestone 2) ---
+langchain-core         # Document class, if we adopt LangChain retrievers
 langchain
-langchain-community
 langchain-groq         # ChatGroq: llama-3.3-70b-versatile
+langchain-ollama       # local models, no key or quota
 langchain-huggingface
 
 # --- tools + config ---
@@ -35,3 +35,4 @@ tqdm
 
 # --- dev tooling ---
 ruff                   # lint + format; the code conventions in CLAUDE.md assume it
+pytest                 # unit tests in tests/
