@@ -179,6 +179,26 @@ streamlit run app/app.py
 Two tabs: **Search** (retrieval only, with category and price filters) and
 **RAG** (ask a question, get an answer above its sources).
 
+### Search tab
+
+Ranked products with the fused score, star rating, price, and the most helpful
+reviews. Thumbs up and down write relevance judgements to a local CSV.
+
+![Search tab showing ranked results for 'small and cheap ovens', with hybrid retrieval, fusion method, and category and price filters in the sidebar](docs/images/amz-query-demo1.png)
+
+### RAG tab
+
+The generated answer sits above the exact products the model was given. The
+caption under the answer records which retriever, model, and prompt produced it,
+the context size, and the retrieval and generation times, so any answer can be
+traced back to how it was made.
+
+![RAG tab answering 'quiet dishwasher for a small apartment under $400'. The answer cites prices and a review quote, and the Sources section lists the five products given to the model](docs/images/amz-query-demo2.png)
+
+Note the line under the web-search checkbox: it reports the gate's decision
+before you generate, here **"will not search (the corpus can answer this without
+web results)"**.
+
 > After editing anything under `src/`, restart the Streamlit server. Streamlit
 > re-executes the main script on every rerun but does not re-import modules that
 > are already loaded, so edits to imported modules are otherwise invisible.
