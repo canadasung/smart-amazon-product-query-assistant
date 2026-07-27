@@ -15,8 +15,7 @@ dependencies:
   - faiss-cpu             # vector index for semantic search
 
   # --- app + notebooks ---
-  - streamlit
-  - altair
+  - streamlit             # requires altair itself, so altair is not listed here
   - matplotlib
   - ipykernel
   - jupyterlab
@@ -35,11 +34,13 @@ dependencies:
       - nltk                   # stopwords / tokenization for BM25 preprocessing
 
       # --- LLM + RAG (Milestone 2) ---
-      - langchain-core         # Document class, if we adopt LangChain retrievers
-      - langchain
+      # Only the two provider packages are needed. The `langchain` meta-package
+      # was removed: nothing imports it, and it pulls langgraph for no reason.
+      # langchain-huggingface went too, since semantic.py uses
+      # sentence-transformers directly.
       - langchain-groq         # ChatGroq: llama-3.3-70b-versatile
       - langchain-ollama       # ChatOllama: local models, no key or quota
-      - langchain-huggingface
+      - langchain-core         # BaseChatModel, the declared return type of get_llm
 
       # --- tools + config ---
       - tavily-python          # optional web-search tool
