@@ -232,3 +232,46 @@ which is why field order is a retrieval decision rather than formatting.
 This is also why the product title is emitted **once**. It was previously
 interpolated twice, which inflated its BM25 term frequency by 43% and consumed
 roughly a quarter of the embedding window before any review text was reached.
+
+---
+
+## 11. Web search is gated in code, and kept in a separate provenance block
+
+**Problem.** The corpus is a fixed 2023 snapshot. Asked "what is the current
+price", RAG reports a stale figure *as though it were current*: a wrong answer
+from a correctly functioning pipeline. And `price` is null for about half of all
+products, so for those the corpus has nothing to report at all.
+
+**Decision.** A Tavily web-search tool in `src/tools.py`, with two constraints.
+
+**Gated deterministically, not by the model.** `should_search()` is a regex
+check that fires on recency language, or on a price question when the retrieved
+products have no price. Model-decided tool use would cost an extra round trip
+against a free tier of roughly 80 calls per day, to decide something a regular
+expression settles reliably. With one tool and two crisp conditions, the
+deterministic gate is cheaper, testable offline, and never fires unexpectedly.
+
+**Results go in a separate labelled block, never merged into the product
+context.** This is the important half. The guarantee that makes the whole system
+trustworthy is that any claim can be checked against the sources panel, and the
+sources panel lists corpus products. A web price merged into the product blocks
+would be unsupportable there, producing an answer where some claims are
+checkable and others silently are not.
+
+**Evidence it works.** On `what is the current price of a portable countertop
+dishwasher`:
+
+- *Without* the tool, the model reported corpus prices as "the current prices".
+  Wrong.
+- *With* it: "According to the context, the prices are $201.00, $189.99,
+  $220.00. **From the web**, the typical price is said to be $799... **according
+  to https://www.lowes.com/**... However, these web prices may differ from the
+  listed prices in the context."
+
+Two sources, two attributions, discrepancy surfaced rather than silently
+resolved.
+
+**Failures degrade rather than break.** `web_search()` catches every exception
+and returns an explanatory string, so a missing key or an API change reduces the
+answer to corpus-only instead of taking down the pipeline. A tool is an
+enhancement, never a dependency.

@@ -48,7 +48,11 @@ is for), exclude it and say which constraint it failed.
 4. If a product's price is not listed, say so rather than guessing whether it \
 fits a budget.
 5. If nothing in the context fits, say so plainly. Never invent a product.
-6. Ground recommendations in what reviewers actually said."""
+6. Ground recommendations in what reviewers actually said.
+7. If a WEB SEARCH RESULTS block is present, treat it as live but less \
+reliable than the reviews. Say explicitly when a fact comes from the web, \
+and if a web price differs from the listed price, report both rather than \
+replacing one with the other."""
 
 CONCISE_SYSTEM = """\
 You are an Amazon shopping assistant. Use ONLY the provided context.

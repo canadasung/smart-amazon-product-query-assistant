@@ -37,6 +37,7 @@ from hybrid import HybridSearch
 from llm import get_llm
 from prompts import DEFAULT_PROMPT, get_prompt
 from semantic import SemanticSearch
+from tools import search_block
 from utils import LLM_MODEL, PRODUCTS_FILE
 
 # Reviews per product in the context. Documents hold up to 20, but generation
@@ -105,6 +106,8 @@ class RAGAnswer:
         Retriever name.
     context_chars : int
         Size of the context block, for token budgeting.
+    used_web_search : bool
+        Whether live web results were appended to the context.
     retrieval_s, generation_s : float
         Stage timings, kept separate so a slow answer can be attributed.
     """
@@ -116,6 +119,7 @@ class RAGAnswer:
     prompt: str = ""
     retriever: str = ""
     context_chars: int = 0
+    used_web_search: bool = False
     retrieval_s: float = 0.0
     generation_s: float = 0.0
 
@@ -195,6 +199,9 @@ class RAGPipeline:
         Recorded on each answer for provenance.
     retriever_name : str, optional
         Recorded on each answer for provenance.
+    use_web_search : bool, optional
+        Append live web results when the query warrants them. Default False,
+        because most queries gain nothing and Tavily's free tier is limited.
 
     Notes
     -----
@@ -210,15 +217,24 @@ class RAGPipeline:
         prompt=DEFAULT_PROMPT,
         model_name=LLM_MODEL,
         retriever_name="",
+        use_web_search=False,
     ):
         self.retriever = retriever
         self.llm = llm if llm is not None else get_llm(model_name)
         self.prompt = prompt
         self.model_name = model_name
         self.retriever_name = retriever_name or type(retriever).__name__
+        self.use_web_search = use_web_search
 
     @classmethod
-    def load(cls, retriever="hybrid", model=LLM_MODEL, prompt=DEFAULT_PROMPT, **kwargs):
+    def load(
+        cls,
+        retriever="hybrid",
+        model=LLM_MODEL,
+        prompt=DEFAULT_PROMPT,
+        use_web_search=False,
+        **kwargs,
+    ):
         """Build a pipeline from named components.
 
         Parameters
@@ -252,6 +268,7 @@ class RAGPipeline:
             prompt=prompt,
             model_name=model,
             retriever_name=retriever,
+            use_web_search=use_web_search,
         )
 
     @property
@@ -328,6 +345,13 @@ class RAGPipeline:
             )
 
         context = build_context(rows)
+
+        # Appended as a separate labelled block, never merged into the product
+        # context, so web claims stay distinguishable from review claims.
+        web = search_block(query, rows) if self.use_web_search else ""
+        if web:
+            context = f"{context}\n\n{web}"
+
         system, user = get_prompt(self.prompt, context=context, question=query)
 
         started = time.perf_counter()
@@ -355,6 +379,7 @@ class RAGPipeline:
             prompt=self.prompt,
             retriever=self.retriever_name,
             context_chars=len(context),
+            used_web_search=bool(web),
             retrieval_s=round(retrieval_s, 2),
             generation_s=round(generation_s, 2),
         )
@@ -368,10 +393,18 @@ def main():
     parser.add_argument("--model", default=LLM_MODEL)
     parser.add_argument("--prompt", default=DEFAULT_PROMPT)
     parser.add_argument("--k", type=int, default=5)
+    parser.add_argument(
+        "--web-search",
+        action="store_true",
+        help="append live web results when the query asks for current information",
+    )
     args = parser.parse_args()
 
     pipeline = RAGPipeline.load(
-        retriever=args.retriever, model=args.model, prompt=args.prompt
+        retriever=args.retriever,
+        model=args.model,
+        prompt=args.prompt,
+        use_web_search=args.web_search,
     )
     result = pipeline.answer(args.query, k=args.k)
 

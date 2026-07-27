@@ -222,7 +222,92 @@ review prose, and synthesizing across several products.
 
 ---
 
-## Part 8: Semantic RAG versus hybrid RAG
+## Part 8: Tools, for what the corpus cannot contain
+
+RAG grounds answers in a corpus. That is its strength and also a hard boundary:
+**a fixed corpus cannot answer a question about the present.**
+
+Ours is a snapshot of Amazon Reviews 2023. Two whole classes of question fall
+outside it:
+
+- **Anything current.** Prices drift. A COSTWAY dishwasher listed at $289.99 in
+  the corpus was $275.99 on the web when this was written. Asked "what is the
+  current price", RAG without a tool confidently reports the 2023 figure *as
+  though it were current*, which is a factually wrong answer produced by a
+  perfectly functioning pipeline.
+- **Anything absent.** `price` is null for roughly half of all products. No
+  prompt recovers a value the corpus never held.
+
+A **tool** is a function the system can call to fetch information from outside
+the corpus. `src/tools.py` implements web search via Tavily.
+
+### The design problem tools create
+
+Adding a tool is easy. Adding one without destroying your grounding guarantee is
+the actual work.
+
+The guarantee that makes RAG trustworthy is: *every claim in the answer can be
+checked against the sources shown*. Web results break that, because they are not
+corpus products and cannot appear in the sources panel. Merge them into the
+product context and you get an answer where some claims are checkable and others
+silently are not, with no way for a reader to tell which is which.
+
+The fix is **provenance separation**. Web results go into a distinct labelled
+block:
+
+```
+WEB SEARCH RESULTS (live, from outside the review corpus):
+These are current but less reliable than the customer reviews above.
+Cite them as coming from the web, and say so when a web price differs
+from the listed price.
+```
+
+and the system prompt gains a matching rule. Measured result on
+`what is the current price of a portable countertop dishwasher`:
+
+> According to the context, the prices... are $201.00, $189.99, $220.00.
+> **From the web**, the typical price is said to be $799, ranging from
+> approximately $290 to $909, **according to https://www.lowes.com/**...
+> However, these web prices may differ from the listed prices in the context.
+
+Two sources, two attributions, and the discrepancy surfaced rather than
+silently resolved. Without the tool, the same query produced corpus prices
+labelled "the current prices", which was wrong.
+
+### When to call a tool
+
+You can let the model decide, by binding the tool and letting it emit a tool
+call, or decide in code. This project decides in code, for a specific reason:
+**model-decided tool use costs an extra round trip** against a free tier of
+roughly 80 calls per day, to answer a question a regular expression settles
+reliably.
+
+`should_search()` fires when:
+
+1. the query contains recency language (`current`, `still available`,
+   `discontinued`, a year), or
+2. the query asks about price **and** the retrieved products have none, which is
+   the corpus's genuine weak spot.
+
+Ordinary queries such as `quiet dishwasher for a small apartment` never trigger
+it, so the quota is spent only where it buys something.
+
+Model-decided tool calling is the more flexible design and the right choice when
+the tool set is large or the trigger conditions are fuzzy. With one tool and two
+crisp conditions, a deterministic gate is cheaper, testable without network, and
+never surprises you with an unexpected call.
+
+### Tools must fail softly
+
+A web search that raises takes the whole answer down with it. `web_search()`
+catches everything and returns an explanatory string, so a missing key, a
+timeout, or an API change degrades the answer to corpus-only rather than
+breaking the pipeline. A tool is an enhancement; it should never become a
+dependency.
+
+---
+
+## Part 9: Semantic RAG versus hybrid RAG
 
 Milestone 2 Step 2 builds semantic RAG; Step 3 builds hybrid RAG. In this
 project they are **the same pipeline with a different retriever**, because all
@@ -243,7 +328,7 @@ is most of the time: their top-3 lists overlapped **0 of 3** on most queries.
 
 ---
 
-## Part 9: Evaluating a RAG answer
+## Part 10: Evaluating a RAG answer
 
 Milestone 2 Step 5 asks for three yes/no dimensions. What each actually means:
 
@@ -278,6 +363,10 @@ of the time the model behaved correctly on bad input, and the fault is upstream.
 - **Source attribution**: showing which retrieved documents an answer drew on, so
   claims can be checked.
 - **k**: how many documents are retrieved and placed in the context.
+- **Tool**: a function the system can call for information outside the
+  corpus, such as web search.
+- **Provenance**: which source a given claim came from. Essential once more
+  than one source feeds the context.
 
 ## Further reading
 

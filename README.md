@@ -205,6 +205,44 @@ Discussion and analysis:
 [milestone1_discussion.md](results/milestone1_discussion.md),
 [milestone2_discussion.md](results/milestone2_discussion.md).
 
+## Optional: live web search
+
+The corpus is a fixed 2023 snapshot, so it cannot answer questions about current
+price or availability, and `price` is null for about half of all products.
+`src/tools.py` adds a Tavily web-search tool for exactly those gaps.
+
+```bash
+python src/tools.py --query "current price of COSTWAY countertop dishwasher"
+python src/rag_pipeline.py --query "..." --web-search
+```
+
+In the app, tick **"Add live web search when the question needs it"** in the RAG
+tab. It is disabled unless `TAVILY_API_KEY` is set.
+
+**It is gated, not automatic.** A search runs only when the question contains
+recency language (`current`, `still available`, `discontinued`, a year), or asks
+about price when the retrieved products have none. Ordinary queries such as
+`quiet dishwasher for a small apartment` never trigger it, so the free tier is
+spent only where it buys something. The form shows which decision was made
+before you generate.
+
+**Web results are kept separate from review evidence.** They go into a distinct
+labelled block, and the prompt requires the model to attribute them as web
+sources and to report both values when a web price differs from the listed one.
+Measured on a live query:
+
+> According to the context, the prices are $201.00, $189.99, $220.00.
+> **From the web**, the typical price is said to be $799, ranging from
+> approximately $290 to $909, **according to https://www.lowes.com/**...
+> However, these web prices may differ from the listed prices in the context.
+
+That separation matters because the Sources panel lists corpus products only. A
+web claim cannot be checked against it, so the answer says where it came from,
+and the app shows a notice when an answer contains live results.
+
+Rationale in [docs/rag-concepts.md](docs/rag-concepts.md) Part 8 and
+[docs/design-decisions.md](docs/design-decisions.md) section 11.
+
 ## Project structure
 
 ```
@@ -217,6 +255,7 @@ src/
   llm.py              model access, Groq or local Ollama
   prompts.py          three prompt variants
   rag_pipeline.py     retrieve -> context -> prompt -> generate
+  tools.py            Tavily web search, gated and provenance-separated
   evaluate.py         generates the evaluation reports
 
 app/app.py            Streamlit app, Search and RAG tabs
