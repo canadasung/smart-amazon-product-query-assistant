@@ -5,7 +5,7 @@ customer reviews. Ask a question in plain English, get an answer grounded in
 what reviewers actually wrote, with the exact sources shown alongside it.
 
 This is a from-scratch rebuild and expansion of a
-[UBC MDS DSCI 575 team project](https://github.com/UBC-MDS/DSCI_575_project_hli76_wnsong).
+[UBC MDS DSCI 575 team project](https://github.com/canadasung/ubc-dsci575-smart-amazon-product-query-assistant).
 The course has ended, so reproducibility here is a real goal rather than a
 rubric item: the whole pipeline rebuilds from nothing with three commands.
 
@@ -105,7 +105,7 @@ is expensive and deep enough to reason about a handful.
 Retrieval needs **no API keys**. The RAG features need one.
 
 ```bash
-git clone https://github.com/<your-username>/smart-amazon-product-query-assistant.git
+git clone https://github.com/canadasung/smart-amazon-product-query-assistant.git
 cd smart-amazon-product-query-assistant
 
 conda env create -f environment.yml
@@ -327,4 +327,4 @@ Three traps worth knowing, all measured and documented in
 
 ## License
 
-See [LICENSE](LICENSE).
+See [MIT LICENSE](LICENSE).
