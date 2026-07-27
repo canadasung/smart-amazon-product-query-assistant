@@ -33,11 +33,11 @@ Query: "quiet dishwasher for a small apartment under $400"
    built from, `categories@n_products#doc_text_sha`, and refuses to load if it no
    longer matches. The content hash is the part that catches an edit to document
    construction, which leaves the category list and product count identical and
-   would otherwise go undetected. Rebuilding the FAISS index takes 40 minutes;
+   would otherwise go undetected. Rebuilding the FAISS index takes about 25 minutes;
    hashing the corpus takes 1.5 seconds.
 4. **Corpus validation and unit tests.** `validate_corpus()` checks invariants
    before the expensive indexing stages run, and caught two real bugs on its
-   first run. 138 tests run in under 4 seconds with no network.
+   first run. 146 tests run in under 4 seconds with no network.
 5. **Hybrid retrieval with two fusion methods**, Reciprocal Rank Fusion and
    weighted score normalization.
 6. **Live web search** for what a fixed 2023 snapshot cannot answer, gated so
@@ -120,7 +120,7 @@ src/
   evaluate.py         generates the evaluation reports
 
 app/app.py            Streamlit app, Search and RAG tabs
-tests/                138 tests, no network required
+tests/                146 tests, no network required
 notebooks/            exploration.ipynb, milestone2_rag.ipynb
 docs/                 concept and design documentation
 results/              evaluation reports and discussion
@@ -146,10 +146,27 @@ conda activate smart-amazon-query-assist
 ### Build the corpus and indexes
 
 ```bash
-python src/download_data.py     # download, merge, build documents    ~5 min
-python src/bm25.py              # tokenized corpus                    ~35 s
-python src/semantic.py          # FAISS index                         ~40 min
+python src/download_data.py     # download, merge, build documents
+python src/bm25.py              # tokenized corpus
+python src/semantic.py          # FAISS index
 ```
+
+Measured on an M4 MacBook Air (24 GB, fanless) at 231,568 products:
+
+| Stage | First run | Re-run with raw files cached |
+|---|---|---|
+| `download_data.py` | ~5 min, most of it the 1.2 GB download | ~35 s |
+| `bm25.py` | ~35 s | ~35 s |
+| `semantic.py` | **~23 min on `mps`** | same, it always re-embeds |
+
+`semantic.py` dominates, and its cost depends on hardware more than anything
+else. It prints the device it chose (`on mps`, `on cuda`, or `on cpu`). **CPU is
+about 2.1x slower**, so budget closer to 50 minutes without a GPU. On a fanless
+Mac expect throughput to fall as the run heats up: this run started at 3.18
+batches/s and finished at 1.54 s/batch.
+
+The progress bar goes to the terminal. Piping to a file hides it, so a redirected
+run looks frozen for 20+ minutes even though it is working.
 
 Downloads about 1.2 GB, kept gzipped, and produces roughly 2.9 GB of derived
 artifacts. Nothing under `data/` is committed; everything is rebuildable.
@@ -319,7 +336,7 @@ Rationale in [docs/rag-concepts.md](docs/rag-concepts.md) Part 8 and
 ## Testing and linting
 
 ```bash
-pytest tests/ -q                 # 138 tests, under 4 seconds
+pytest tests/ -q                 # 146 tests, under 4 seconds
 ruff check src/ tests/ app/
 ruff format --check src/ tests/ app/
 ```

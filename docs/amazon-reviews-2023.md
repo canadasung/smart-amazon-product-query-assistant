@@ -96,6 +96,35 @@ DuckDB streams: peak memory stays near 400 MB against 1.16 GB of input.
 `pandas.read_json(lines=True)` on the same file would build every row as Python
 objects first.
 
+### The full corpus, end to end
+
+The figures above are per-operation at the single-category scale. What a rebuild
+of the current two-category corpus actually costs, on an M4 MacBook Air (24 GB,
+fanless), with the raw `.gz` files already downloaded:
+
+| Stage | Scale | Time |
+|---|---|---|
+| `download_data.py`, corpus stage only | 231,568 products | 35 s |
+| `bm25.py` | 231,568 docs | 36 s |
+| `semantic.py`, MiniLM on `mps` | 231,568 docs, 905 batches | **23 min 14 s** |
+| Total | | **~25 min** |
+
+Two things drive that number, and neither is document length.
+
+**Document count.** Embedding scales with the number of documents, not their
+size, because MiniLM truncates every document at 256 word-piece tokens. Only 37
+percent of corpus text ever reaches the embedder. Video Games documents average
+3,964 characters against Appliances' 1,927, and that costs nothing extra here,
+although BM25 reads all of it.
+
+**Sustained GPU load on a fanless machine.** Throughput fell from 3.18 batches/s
+at the start to 1.54 s/batch by the end of the run, so the last batches cost
+several times the first. A machine that can hold its clocks finishes closer to
+the unthrottled rate.
+
+For comparison, 94K documents on `mps` took about 10 minutes. 231,568 is 2.46x
+that, which predicts roughly 25 minutes, and the measurement agrees.
+
 ## `all-MiniLM-L6-v2` truncation
 
 `max_seq_length` is **256 word-piece tokens**, and truncation is silent.

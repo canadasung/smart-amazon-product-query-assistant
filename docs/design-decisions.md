@@ -9,7 +9,7 @@ justified it. Figures come from the current corpus: Appliances plus Video Games,
 
 ## 1. Corpus fingerprinting, so a stale index cannot be searched silently
 
-**Problem.** The FAISS index takes about 40 minutes to build. If the corpus is
+**Problem.** The FAISS index takes about 25 minutes to build. If the corpus is
 rebuilt and the index is not, the app keeps answering queries from the old index.
 Nothing crashes. Results are simply wrong, and confidently so.
 
@@ -41,13 +41,13 @@ Two implementation details:
 - **Order-independent.** Each document is hashed, the digests are sorted, then
   hashed together. Parquet row order is not guaranteed stable across rebuilds,
   and both indexes store their `doc_id` mapping explicitly, so a reordered
-  corpus is not stale. An order-sensitive hash would trigger needless 40-minute
+  corpus is not stale. An order-sensitive hash would trigger needless 25-minute
   rebuilds.
 - **Truncated to 12 hex characters.** Collisions become probable only after
   roughly 16 million distinct corpora, against the few dozen this project will
   ever produce.
 
-**Cost.** 1.5 seconds for 231,568 documents, against roughly 40 minutes to
+**Cost.** 1.5 seconds for 231,568 documents, against roughly 25 minutes to
 re-embed a corpus you did not realise had changed.
 
 ---

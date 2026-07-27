@@ -1,7 +1,7 @@
 # Final Discussion
 
 Corpus: 231,568 products from 6,753,220 reviews, spanning Appliances and Video
-Games. Pipeline in `src/`, app in `app/app.py`, 138 tests, `ruff` clean.
+Games. Pipeline in `src/`, app in `app/app.py`, 146 tests, `ruff` clean.
 
 ---
 
@@ -196,7 +196,7 @@ changing any column name.
 **3. Corpus fingerprinting.** At this scale a rebuild is expensive enough that
 silently searching a stale index is a realistic failure. Each index embeds
 `categories@n_products#doc_text_sha` and refuses to load on a mismatch. The
-content hash is order-independent and costs 1.5 seconds against the 40 minutes
+content hash is order-independent and costs 1.5 seconds against the 25 minutes
 it protects.
 
 **4. Validation before the expensive stage.** `validate_corpus()` asserts
@@ -216,7 +216,7 @@ per-instance copy would duplicate up to 1.0 GB.
 |---|---|---|
 | Download and build corpus | 231,568 products | ~5 min |
 | BM25 index | 231,568 documents | ~35 s |
-| FAISS index | 231,568 x 384 | ~40 min |
+| FAISS index | 231,568 x 384 | ~25 min |
 | BM25 query | full corpus | 45 to 890 ms |
 | Semantic query | full corpus | ~5 ms plus encoding |
 | Full RAG answer | k=5 | 1.5 to 2.5 s |
@@ -305,8 +305,8 @@ Specific cleanups made during this milestone:
   crash report and fixed by selecting the system allocator before import.
 - **Made `--query` search instead of rebuild** on `bm25.py` and `semantic.py`.
   Previously a query triggered a full rebuild, which for `semantic.py` meant a
-  40-minute re-embed that also overwrote the index.
-- **138 tests**, covering the parts that fail silently: tokenization, document
+  25-minute re-embed that also overwrote the index.
+- **146 tests**, covering the parts that fail silently: tokenization, document
   construction, corpus invariants, fusion arithmetic, staleness guards, tool
   gating, and the scope and redaction safety gates. No network required; they run in under 4 seconds.
 
@@ -385,7 +385,7 @@ invalidates the cache automatically instead of serving stale answers.
 ### 3. Streaming and Updates
 
 The current pipeline is batch: download, merge, build, index. Production needs
-new products and new reviews to arrive without a 40-minute rebuild.
+new products and new reviews to arrive without a full rebuild.
 
 **Incremental ingest.** New reviews land in S3 as Parquet partitioned by
 category and date. A scheduled job (EventBridge plus AWS Batch, since a Lambda's
@@ -395,7 +395,7 @@ category and date. A scheduled job (EventBridge plus AWS Batch, since a Lambda's
 **Incremental indexing** is where the two retrievers diverge sharply:
 
 - **FAISS supports incremental adds.** `index.add()` appends new vectors without
-  touching existing ones, so a new product costs one embedding, not 40 minutes.
+  touching existing ones, so a new product costs one embedding.
   Deletions need `IndexIDMap` with `remove_ids`, or periodic compaction.
 - **BM25 does not, meaningfully.** Its IDF statistics depend on the whole
   corpus, so adding documents shifts every score. In practice: accept slightly

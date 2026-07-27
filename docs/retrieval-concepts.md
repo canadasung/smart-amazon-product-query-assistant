@@ -262,7 +262,7 @@ BM25. This is the gap an LLM fills in Milestone 2.
 | Handles part numbers | excellent | poor |
 | Reads whole document | yes | first 256 tokens only |
 | Needs training data | no | yes (pretrained) |
-| Build cost, 231K docs | ~30 s | ~40 min |
+| Build cost, 231K docs | ~30 s | ~25 min |
 | Load cost | 8.3 s (rebuild from tokens) | 1.0 s (read binary) |
 | Query cost | 45-80 ms | ~5 ms plus encoding |
 | Tunable knobs | `k1`, `b`, tokenizer | model choice, pooling |
