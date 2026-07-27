@@ -49,6 +49,8 @@ from hybrid import HybridSearch  # noqa: E402
 from prompts import PROMPTS  # noqa: E402
 from rag_pipeline import RAGPipeline  # noqa: E402
 from semantic import SemanticSearch  # noqa: E402
+from tools import is_available as web_search_available  # noqa: E402
+from tools import should_search  # noqa: E402
 from utils import (  # noqa: E402
     DATA_DIR,
     LLM_COMPARISON_MODEL,
@@ -137,7 +139,7 @@ def load_semantic():
 
 
 @st.cache_resource(show_spinner=False)
-def load_rag_pipeline(retriever_name, model, prompt_name):
+def load_rag_pipeline(retriever_name, model, prompt_name, use_web_search=False):
     """Build a RAG pipeline, reusing the already-cached retrievers.
 
     Parameters
@@ -148,6 +150,8 @@ def load_rag_pipeline(retriever_name, model, prompt_name):
         Model identifier, as for ``llm.get_llm``.
     prompt_name : str
         Prompt variant name.
+    use_web_search : bool, optional
+        Append live web results when the query asks for current information.
 
     Returns
     -------
@@ -171,6 +175,7 @@ def load_rag_pipeline(retriever_name, model, prompt_name):
         prompt=prompt_name,
         model_name=model,
         retriever_name=retriever_name,
+        use_web_search=use_web_search,
     )
 
 
@@ -366,12 +371,38 @@ def render_rag_tab():
             ),
         )
         k = st.slider("Products in context", 3, 10, 5)
+
+        available = web_search_available()
+        use_web = st.checkbox(
+            "Add live web search when the question needs it",
+            value=False,
+            disabled=not available,
+            help=(
+                "The corpus is a fixed 2023 snapshot, so it cannot answer "
+                "questions about current price or availability. When enabled, "
+                "Tavily is queried only if the question asks for something live, "
+                "or asks about price when the retrieved products have none. "
+                "Web results appear in a separate labelled block so they stay "
+                "distinguishable from review evidence."
+                if available
+                else "Set TAVILY_API_KEY in .env to enable this."
+            ),
+        )
+        if use_web and question.strip():
+            wanted, reason = should_search(question)
+            st.caption(
+                f"For this question: **{'will search' if wanted else 'will not search'}** "
+                f"({reason})."
+            )
+
         submitted = st.form_submit_button("Generate answer", type="primary")
 
     if submitted and question.strip():
         try:
             with st.spinner("Retrieving, then generating..."):
-                pipeline = load_rag_pipeline(retriever_name, model, prompt_name)
+                pipeline = load_rag_pipeline(
+                    retriever_name, model, prompt_name, use_web
+                )
                 st.session_state["rag_result"] = pipeline.answer(question, k=k)
         except RuntimeError as exc:
             st.error(str(exc))
@@ -396,11 +427,23 @@ def render_rag_tab():
 
     st.subheader("Answer")
     st.markdown(result.answer)
+    provenance = (
+        "corpus reviews + live web search"
+        if result.used_web_search
+        else "corpus reviews only"
+    )
     st.caption(
         f"{result.retriever} retriever  |  {result.model}  |  "
-        f"{result.prompt} prompt  |  ~{result.context_chars // 4:,} token context  "
-        f"|  retrieval {result.retrieval_s}s, generation {result.generation_s}s"
+        f"{result.prompt} prompt  |  {provenance}  |  "
+        f"~{result.context_chars // 4:,} token context  |  "
+        f"retrieval {result.retrieval_s}s, generation {result.generation_s}s"
     )
+    if result.used_web_search:
+        st.info(
+            "This answer includes live web results, which are **not** in the "
+            "Sources below. Claims attributed to the web cannot be checked "
+            "against the corpus."
+        )
 
     st.divider()
     st.subheader(f"Sources ({len(result.sources)} products given to the model)")
