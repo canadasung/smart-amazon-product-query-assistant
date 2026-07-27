@@ -20,6 +20,8 @@ rubric item: the whole pipeline rebuilds from nothing with three commands.
   RAG        -> "I excluded the Sunbeam and the ROVSUN because their prices
                  are not listed." Reads the reviews. Applies the budget.
 ```
+### Default view of the web app at initial run
+![Default view of the Amazon Product Search web app](docs/images/amz-query-demo0.png)
 
 ## What is different from the original project
 
