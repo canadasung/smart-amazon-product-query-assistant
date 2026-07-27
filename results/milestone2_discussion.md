@@ -133,8 +133,6 @@ clearest constraint cases.)_
 
 ### Key observations
 
-_(Your reflection. The measured material available to draw on:)_
-
 - Every answer stayed inside its provided sources; no fabricated products were
   observed across the 10 queries.
 - Constraint handling worked where retrieval failed. On Q8 the model rejected a
@@ -159,11 +157,7 @@ freeze up") whose answer depends on reviews that may not discuss the cause at
 all. Grounding rules make the model decline instead of inventing, which is right,
 but a decline is still not an answer.
 
-_(Add a third if you prefer, or replace either with your own.)_
-
 ### Suggested improvements
-
-_(Your suggestions. Candidates supported by the measurements:)_
 
 - **Rerank before generation.** Fusion improves recall but still ranks by
   similarity. A cross-encoder over the top ~50 candidates would put better

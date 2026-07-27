@@ -81,8 +81,6 @@ I excluded the **Siwdoy 279838 3387134 3977767 3392519 Dryer Heating Element Kit
 
 These three options cover a range of prices and have positive customer feedback. The other listed products either have lower ratings or reported issues (e.g., the Siwdoy kit and the Wp3387747 part).
 
-**Comparison:** _(which answer is better, and why)_
-
 ---
 
 ## Q2 (easy, Appliances)
@@ -123,8 +121,6 @@ Here are a few options that match the “W10195416” dishwasher wheel you’re 
 
 3. **Ansoon W10195416 Lower Dishwasher Wheel Replacement Part Compatible for Whirlpool Dishwasher – Replaces AP5983730, W10105417, PS11722152 (2-PCS)** – $12.99 – 4.2/5 stars  
    *Review highlight:* “Fits but jumps track.”
-
-**Comparison:** _(which answer is better, and why)_
 
 ---
 
@@ -167,8 +163,6 @@ Note that the prices for the Mini Dorm Compact Refrigerator and ROVSUN 1.6Cu.Ft 
 **NXONE Mini Fridge, 6 Liter/8 Can AC/DC Small Refrigerator, Portable Thermometric Cooler and Warmer Freezer Skincare fridge for Foods, Beverage, Medications, Home, Bedroom, Dorm, Office and Car**  
 *Price:* $59.99  
 *Review highlight:* “Very happy so far: 12 v and 110 v works fine. Only using cool feature. I keep it in house plugged in and then take with me on the go and plug in. Surprised but thrilled.” (4.3 stars)
-
-**Comparison:** _(which answer is better, and why)_
 
 ---
 
@@ -219,8 +213,6 @@ Here are three games that reviewers have confirmed work well for two people play
 
 All three titles are praised by reviewers for being enjoyable couch‑co‑op experiences for two players.
 
-**Comparison:** _(which answer is better, and why)_
-
 ---
 
 ## Q7 (complex, Appliances)
@@ -260,8 +252,6 @@ I excluded the Sunbeam DWSB3607WW Portable Countertop Dishwasher and the ROVSUN 
 
 Both of these models are explicitly noted as quiet in customer reviews, are priced below $400, and are marketed as compact or mini dishwashers suitable for small living spaces.
 
-**Comparison:** _(which answer is better, and why)_
-
 ---
 
 ## Timing summary
@@ -270,11 +260,3 @@ Both of these models are explicitly noted as quiet in customer reviews, are pric
 |---|---|---|---|
 | `llama-3.3-70b-versatile` | 0.87s | 0.67s | 1.10s |
 | `openai/gpt-oss-20b` | 1.20s | 1.00s | 1.45s |
-
-## Key observations
-
-_(Your analysis: accuracy, verbosity, constraint handling, latency.)_
-
-## Which model is the default, and why
-
-_(Your conclusion. Update `utils.LLM_MODEL` if the comparison model wins.)_

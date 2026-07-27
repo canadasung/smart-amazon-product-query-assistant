@@ -22,7 +22,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | Wibefel 4531017 4617547 Dryer Heating El<br>`26.949` $47.99 | 8544771 Dryer Heating Element Replacemen<br>`0.813` $22.99 | Wp3387747 Dryer Heating Element 3387747 <br>`0.024` $28.11 |
 | 5 | Dryer Heating Element 279838 For Whirlpo<br>`26.869` $29.03 | 279838 Dryer Heating Element for Whirlpo<br>`0.813` no price | Whirlpool 4391960 Element<br>`0.023` $17.65 |
 
-**Observation:** _(your comparison here)_
 
 ## Q2 (easy, Appliances)
 
@@ -40,7 +39,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | 2-Pack W10195416 Lower Dishwasher Wheel <br>`26.124` $9.99 | W10195416V Dishwasher Lower Rack Wheel R<br>`0.793` no price | UPGRADED W10195416 Dishwasher Wheels Low<br>`0.026` $14.87 |
 | 5 | 4-Pack W10195416 Lower Dishwasher Wheel <br>`25.916` $16.99 | UPGRADED W10195416 Dishwasher Wheels Low<br>`0.790` $14.87 | 4-Pack W10195416 Lower Dishwasher Wheel <br>`0.025` $16.99 |
 
-**Observation:** _(your comparison here)_
 
 ## Q3 (easy, Video_Games)
 
@@ -58,7 +56,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | Ztotop for Nintendo Switch Lite Case and<br>`35.686` no price | KKA Screen Protector Tempered Glass for <br>`0.797` no price | T-CORE Tempered Glass Screen Protector f<br>`0.026` no price |
 | 5 | T-CORE Tempered Glass Screen Protector f<br>`35.340` no price | [3 Pack] Screen Protector Tempered Glass<br>`0.794` no price | 4 Pack Switch Screen Protector for Ninte<br>`0.026` no price |
 
-**Observation:** _(your comparison here)_
 
 ## Q4 (medium, Appliances)
 
@@ -76,7 +73,6 @@ Top-5 overlap between BM25 and semantic: **1/5**
 | 4 | BANGSON Mini Fridge with Freezer, 2 Door<br>`29.229` $189.99 | Compact Mini USB Fridge, Portable Deskto<br>`0.607` no price | WANAI Beverage Refrigerator Cooler Fridg<br>`0.025` $169.99 |
 | 5 | Mini Fridge 4L Skincare Fridge, Small Re<br>`28.979` no price | WENKOEBY Portable Instant Cooling Cup, C<br>`0.607` no price | NXONE Mini Fridge,6 Liter/8 Can AC/DC Sm<br>`0.023` $59.99 |
 
-**Observation:** _(your comparison here)_
 
 ## Q5 (medium, Video_Games)
 
@@ -94,7 +90,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | A Way Out - PS4 [Digital Code]<br>`17.305` no price | Unravel 2 - PS4 [Digital Code]<br>`0.464` no price | Unravel Yarny Bundle<br>`0.025` no price |
 | 5 | Overcooked - Xbox One<br>`17.057` $31.68 | Couchmaster CYCON² Fusion Grey - Couch G<br>`0.464` no price | Snipperclips – Cut it out, together! - N<br>`0.025` $19.99 |
 
-**Observation:** _(your comparison here)_
 
 ## Q6 (medium, Video_Games)
 
@@ -112,7 +107,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | Two Worlds Epic Steam Edition [Online Ga<br>`18.197` no price | TopWare RPG Collection [Online Game Code<br>`0.582` no price | Abzu - PS4 [Digital Code]<br>`0.022` no price |
 | 5 | Dark Souls: Prepare to Die Edition<br>`17.163` no price | Two Worlds - Epic Edition [Online Game C<br>`0.575` no price | Elex - PC (UK Import)<br>`0.022` $22.15 |
 
-**Observation:** _(your comparison here)_
 
 ## Q7 (complex, Appliances)
 
@@ -130,7 +124,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | Danby DDW1809W 18" Built-In Dishwasher -<br>`20.613` no price | COSTWAY Countertop Dishwasher, 6 Place S<br>`0.657` $369.99 | Sunbeam DWSB3607WW Portable Countertop D<br>`0.025` no price |
 | 5 | PETSITE Countertop Dishwasher, Portable <br>`19.672` $299.99 | COSTWAY Portable Countertop Dishwasher, <br>`0.646` $289.99 | ROVSUN Portable Countertop Dishwasher, M<br>`0.025` no price |
 
-**Observation:** _(your comparison here)_
 
 ## Q8 (complex, Video_Games)
 
@@ -148,7 +141,6 @@ Top-5 overlap between BM25 and semantic: **1/5**
 | 4 | Zombie Army 4: Dead War<br>`23.672` $35.49 | TowerFall - Nintendo Switch [Digital Cod<br>`0.620` $19.99 | Kirby and the Forgotten Land (Nintendo S<br>`0.023` $47.90 |
 | 5 | Overcooked - Xbox One<br>`23.244` $31.68 | Nintendo Switch Mario Choose One Bundle<br>`0.605` $362.89 | Lara Croft and the Temple of Osiris - Xb<br>`0.023` $19.99 |
 
-**Observation:** _(your comparison here)_
 
 ## Q9 (complex, Appliances)
 
@@ -166,7 +158,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | KUMIO Ice Machine Maker Countertop, 9 Bu<br>`23.816` $89.99 | Igloo ICEB33SL 33-Pound Automatic Portab<br>`0.703` no price | Sharper Image Portable Ice Maker<br>`0.024` $149.00 |
 | 5 | Upgraded DA97-14474C Refrigerator Ice Bu<br>`23.744` $148.99 | Home Ice Maker Machine - Best Residentia<br>`0.702` no price | Counter Ice Maker Machine, Make 26lbs Ic<br>`0.023` no price |
 
-**Observation:** _(your comparison here)_
 
 ## Q10 (complex, Both)
 
@@ -184,7 +175,6 @@ Top-5 overlap between BM25 and semantic: **0/5**
 | 4 | PETSITE Portable Clothes Dryer, Electric<br>`12.753` $349.99 | PSP 3000 Limited Edition 4GB Memory Ente<br>`0.405` $239.99 | Static - Nintendo Animal Crossing Happy <br>`0.016` $7.94 |
 | 5 | Portable Washing Machine, 17.6 lbs Mini <br>`12.749` no price | PlayStation 3 Move Starter Bundle (Bulk <br>`0.391` $135.58 | Mini Fridge with Freezer, 4.5 Cu.Ft Comp<br>`0.016` no price |
 
-**Observation:** _(your comparison here)_
 
 ## Summary
 

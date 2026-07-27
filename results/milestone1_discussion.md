@@ -187,5 +187,3 @@ That is Milestone 2.
 
 The load asymmetry is worth noting for the app: FAISS reads a binary array,
 while BM25 reconstructs its statistics from Python strings on every start.
-
-_(Add any further observations of your own here.)_

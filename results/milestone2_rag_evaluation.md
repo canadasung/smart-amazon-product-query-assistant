@@ -6,14 +6,6 @@ Retriever: hybrid (RRF) | Model: `llama-3.3-70b-versatile` | Prompt: `grounded` 
 
 Corpus: 231,568 products from 6,753,220 reviews.
 
-**Ratings are left blank deliberately.** Step 5 asks for manual judgement; this file supplies the evidence. Check every factual claim in an answer against that answer's own Sources table. A product named in the answer but absent from Sources is a fabrication.
-
-| Dimension | What to assess |
-|---|---|
-| Accuracy | Is every claim supported by the sources shown? |
-| Completeness | Are all parts of the question addressed? |
-| Fluency | Is the answer clear and readable? |
-
 ---
 
 ## Q1 (easy, Appliances)
@@ -41,12 +33,6 @@ I excluded the **Siwdoy 279838 3387134 3977767 3392519 Dryer Heating Element Kit
 | 5 | Whirlpool 4391960 Element | Appliances | $17.65 | 4.7 | 0.0235 |
 
 _~626 token context | retrieval 1.5s | generation 1.24s_
-
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
 
 ---
 
@@ -76,12 +62,6 @@ Note that the prices for the other products are not listed, so I couldn't consid
 
 _~600 token context | retrieval 0.91s | generation 0.76s_
 
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
-
 ---
 
 ## Q3 (easy, Video_Games)
@@ -109,12 +89,6 @@ Note that the prices of these products are not listed, so I couldn't consider bu
 | 5 | 4 Pack Switch Screen Protector for Nintendo Switch C | Video_Games | no price | 4.4 | 0.0256 |
 
 _~736 token context | retrieval 1.21s | generation 0.76s_
-
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
 
 ---
 
@@ -144,12 +118,6 @@ Note: The prices for the Mini Dorm Compact Refrigerator and ROVSUN 1.6Cu.Ft Beve
 
 _~770 token context | retrieval 1.07s | generation 0.86s_
 
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
-
 ---
 
 ## Q5 (medium, Video_Games)
@@ -177,12 +145,6 @@ Note that **Unravel Yarny Bundle** also has a review mentioning that the puzzle 
 | 5 | Snipperclips – Cut it out, together! - Nintendo Swit | Video_Games | $19.99 | 4.6 | 0.0248 |
 
 _~568 token context | retrieval 0.98s | generation 1.08s_
-
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
 
 ---
 
@@ -212,12 +174,6 @@ Note that the prices for Outer Wilds and Abzu are not listed, so I cannot confir
 
 _~583 token context | retrieval 1.21s | generation 0.86s_
 
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
-
 ---
 
 ## Q7 (complex, Appliances)
@@ -246,12 +202,6 @@ I excluded the Sunbeam DWSB3607WW Portable Countertop Dishwasher and the ROVSUN 
 
 _~731 token context | retrieval 1.12s | generation 0.68s_
 
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
-
 ---
 
 ## Q8 (complex, Video_Games)
@@ -279,12 +229,6 @@ I excluded **Knack 2 (PS4)** because it's for the PS4 platform, not the Nintendo
 
 _~589 token context | retrieval 1.2s | generation 0.75s_
 
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
-
 ---
 
 ## Q9 (complex, Appliances)
@@ -306,12 +250,6 @@ I couldn't find any information in the context about a portable ice maker freezi
 | 5 | Counter Ice Maker Machine, Make 26lbs Ice in 24 Hour | Appliances | no price | 4.2 | 0.0231 |
 
 _~687 token context | retrieval 0.93s | generation 0.43s_
-
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
 
 ---
 
@@ -339,25 +277,8 @@ For someone moving into their first apartment, I recommend the following product
 
 _~642 token context | retrieval 0.87s | generation 0.76s_
 
-| Accuracy | Completeness | Fluency |
-|---|---|---|
-|  |  |  |
-
-**Notes:** _(what went right or wrong, and why)_
-
 ---
 
 ## Summary
 
 10 queries, ~6,532 context tokens total.
-
-_(Step 5: key observations and a reflection on overall performance.)_
-
-### Two limitations
-
-1. _(limitation)_
-2. _(limitation)_
-
-### Suggested improvements
-
-_(suggestions)_
