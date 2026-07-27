@@ -1,7 +1,7 @@
 # Amazon Reviews 2023: measured facts
 
 Everything here was measured against the real data or the live download server
-during this project, not copied from documentation. Prefer these numbers over
+during this project. Prefer these numbers over
 re-deriving them.
 
 Source: <https://amazon-reviews-2023.github.io/> (McAuley Lab, UCSD)
@@ -28,7 +28,7 @@ nearly useless documents.
 | Books | 4.4M | 29.5M | 6.7 | ~30G | do not attempt locally |
 
 All 34 valid category names are listed in `utils.VALID_CATEGORIES`, each verified
-to return HTTP 200. Names use underscores, never spaces.
+to return HTTP 200. Names use underscores in place of spaces.
 
 URL patterns:
 
@@ -58,15 +58,15 @@ Join key is `parent_asin`, which groups product variants. `asin` is the variant.
    string `nan`, putting `Price: nan` into half the corpus. BM25 then treats
    `nan` as an ordinary searchable word, and no amount of tokenizer cleaning
    removes it, because `nan` looks exactly like a real word. Fix at document
-   construction, not in the tokenizer.
+   construction, which is upstream of the tokenizer.
 
 2. **`main_category` is not a usable category label.** Of products in the
    Appliances file, only 27.1% are labelled "Appliances"; 45.3% say "Tools &
    Home Improvement", 14.8% "Amazon Home", 5.0% null. The reliable label is the
    file the product came from, stored as `source_category`.
 
-3. **`average_rating` is Amazon's site-wide figure, not the mean of the reviews
-   in this dump.** They differ by more than 0.1 for 62,960 of 94,319 Appliances
+3. **`average_rating` is Amazon's site-wide figure, which differs from the mean
+   of the reviews in this dump.** They differ by more than 0.1 for 62,960 of 94,319 Appliances
    products, sometimes by over two stars. Amazon counts star-only ratings and
    reviews not included here. A document can therefore show `Average Rating: 4.4`
    above reviews that average 2.88.

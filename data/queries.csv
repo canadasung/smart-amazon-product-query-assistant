@@ -3,9 +3,9 @@ query_id,difficulty,category,query,what_it_tests
 2,easy,Appliances,W10195416 dishwasher wheel,"Exact part number, BM25's strongest case. IDF is enormous for a token appearing in a handful of documents."
 3,easy,Video_Games,nintendo switch tempered glass screen protector,"Five rare, literal product terms. Highest BM25 score in the set."
 4,medium,Appliances,something to keep drinks cold in a dorm room,Never says fridge or refrigerator. Tests whether the retriever maps a described need onto an unnamed product type.
-5,medium,Video_Games,something two people can play together on the couch,"Describes a play style, not a product. Tests whether both methods can reach the same concept by different routes."
+5,medium,Video_Games,something two people can play together on the couch,Describes a play style instead of naming a product. Tests whether both methods can reach the same concept by different routes.
 6,medium,Video_Games,game where you explore a huge open world,A genre term whose words also occur literally in unrelated titles. Tests whether semantic search is misled by surface wording.
-7,complex,Appliances,quiet dishwasher for a small apartment under $400,"Two constraints neither retriever can enforce: a price ceiling and an attribute (noise) that lives in review text, not titles."
+7,complex,Appliances,quiet dishwasher for a small apartment under $400,Two constraints neither retriever can enforce: a price ceiling and an attribute (noise) that lives in review text.
 8,complex,Video_Games,co-op switch game for me and my 8 year old under 40 dollars,"Three simultaneous constraints: platform, price, and age suitability."
-9,complex,Appliances,why does my portable ice maker keep freezing up,"A troubleshooting question, not a product request. Retrieval can only return products; answering requires reading the reviews."
+9,complex,Appliances,why does my portable ice maker keep freezing up,A troubleshooting question rather than a product request. Retrieval can only return products; answering requires reading the reviews.
 10,complex,Both,gift for someone moving into their first apartment,"Abstract intent with no product type named, spanning both categories. Tests behaviour at the edge of what retrieval alone can do."

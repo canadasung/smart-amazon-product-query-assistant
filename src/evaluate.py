@@ -17,7 +17,7 @@ Generating them here would defeat the exercise and would not be trustworthy
 anyway, since a model grading its own output is not an evaluation.
 
 Running this makes the evaluation reproducible: rerun after changing a prompt or
-a retriever and the tables regenerate rather than needing to be re-collected by
+a retriever and the tables regenerate without needing to be re-collected by
 hand.
 
     python src/evaluate.py                      # both reports
@@ -313,7 +313,7 @@ def compare_report(queries, meta, models, prompt=DEFAULT_PROMPT, k=5, n=5):
     Retrieval runs **once per query** and the resulting context is sent to every
     model unchanged. Calling each pipeline separately would retrieve twice; that
     is deterministic here and would give the same text, but reusing one context
-    makes "identical retrieved context" a property of the code rather than an
+    makes "identical retrieved context" a property of the code instead of an
     assumption about determinism.
     """
     from llm import get_llm
@@ -324,7 +324,7 @@ def compare_report(queries, meta, models, prompt=DEFAULT_PROMPT, k=5, n=5):
     pipeline.retriever.semantic.search("warm up the encoder", k=1)
     clients = {m: get_llm(m) for m in models}
 
-    # Spread the sample across difficulty tiers rather than taking the first n.
+    # Spread the sample across difficulty tiers instead of taking the first n.
     chosen = (
         queries.groupby("difficulty", group_keys=False)
         .head(2)
@@ -349,7 +349,7 @@ def compare_report(queries, meta, models, prompt=DEFAULT_PROMPT, k=5, n=5):
         "| `llama-3.3-70b-versatile` | Llama 3.3 | 70B | Groq |",
         "| `openai/gpt-oss-20b` | GPT-OSS | 20B | Groq |",
         "",
-        "Deliberately different families rather than two sizes of one model, so "
+        "Deliberately different families instead of two sizes of one model, so "
         "the comparison says something about model choice and not only scale.",
         "",
         "## Prompt",
