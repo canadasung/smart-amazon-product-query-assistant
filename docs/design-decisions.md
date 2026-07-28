@@ -375,3 +375,60 @@ effect; redaction closes the remainder.
 so reviewer identity is absent by construction. But review *text* is
 user-generated content from strangers, and no regex makes it safe in general.
 This reduces exposure; it does not eliminate it.
+
+---
+
+## 14. Exact vector search, kept for a reason the first version got wrong
+
+**Problem.** `IndexFlatIP` compares a query against every one of the 231,568
+vectors. FAISS offers approximate indexes that skip most of them. The obvious
+question is whether we are leaving speed on the table.
+
+**The original answer rested on a rule of thumb.** This documentation used
+to say approximate indexes "are worth it in the millions-of-vectors range" and
+that we were far below it. That is the standard rule of thumb, and it is wrong
+here.
+
+**What the benchmark showed.** Vectors were reconstructed from the existing
+`faiss.index`, so nothing was re-embedded. The exact index supplied ground
+truth, and 500 randomly sampled product titles supplied realistic queries.
+Single-threaded, k=10:
+
+| Index | Recall@10 | Query ms | Size MB | Build |
+|---|---|---|---|---|
+| `IndexFlatIP`, exact | 1.000 | 5.49 | 356 | - |
+| HNSW M=16, efSearch=16 | 0.812 | 0.05 | 389 | 19 s |
+| HNSW M=16, efSearch=64 | 0.936 | 0.11 | 389 | 19 s |
+| HNSW M=32, efSearch=64 | 0.970 | 0.19 | 419 | 35 s |
+| HNSW M=32, efSearch=128 | 0.985 | 0.32 | 419 | 35 s |
+| IVFFlat nprobe=1 | 0.603 | 0.03 | 358 | 6 s |
+| IVFFlat nprobe=8 | 0.906 | 0.12 | 358 | 6 s |
+| IVFFlat nprobe=32 | 0.968 | 0.41 | 358 | 6 s |
+| IVFFlat nprobe=64 | 0.990 | 0.79 | 358 | 6 s |
+
+**HNSW reaches 98.5 percent recall at 17x the speed**, at a scale the rule of
+thumb says approximation should not yet matter.
+
+**Decision: keep exact search, on the evidence rather than the rule.** Encoding
+the query with MiniLM takes **5.51 ms**, which is what the exact search itself
+takes. End to end, 11.0 ms becomes 5.8 ms, so the 17x is **1.9x** in practice.
+Spending 1.5 percent of recall to remove 5 ms nobody perceives is a poor trade,
+and exact search has no `efSearch` to tune, no training step, and no recall to
+monitor.
+
+**Where the decision reverses.** Exact search is O(N). At 5.49 ms for 231,568
+vectors, 10 million extrapolates to about 237 ms, which is user-visible and 40x
+the encoding cost. HNSW is O(log N) and stays under a millisecond. The crossover
+sits near 1 to 2 million vectors, the point where search stops hiding behind
+the encoder.
+
+**Two secondary findings.** IVF adds almost no memory (358 MB against 356)
+because it stores centroids only, while HNSW's graph costs 18 percent; at 10
+million vectors that is roughly 2.7 GB against 15 GB of overhead. And index
+construction is never the expensive step: 6 s for IVF and 35 s for HNSW against
+23 minutes to embed.
+
+**The general lesson.** A rule of thumb told us approximation would not help at
+this scale. It does help, substantially. The measurement changed the reason for
+the decision while leaving the decision intact, which is worth more than being
+right by accident.
