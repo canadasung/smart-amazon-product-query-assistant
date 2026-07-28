@@ -180,6 +180,87 @@ def test_handles_none_helpful_votes():
     assert "votes)" in doc
 
 
+# --- deterministic ordering ------------------------------------------------
+
+
+def test_document_is_independent_of_review_order():
+    """The corpus fingerprint depends on this, and it once did not hold.
+
+    DuckDB's ``LIST()`` aggregate gives no ordering guarantee, and Python's sort
+    is stable, so sorting on votes alone left tied reviews in whatever order
+    they arrived. Rebuilding the corpus from identical inputs then produced
+    different documents, changing the fingerprint and forcing a 40-minute
+    re-embed. It also meant a fresh clone built a different corpus.
+
+    Every review here has the same vote count, so ordering is decided entirely
+    by the tiebreaker.
+    """
+    reviews = [f"review number {i} " + "z" * 40 for i in range(8)]
+    titles = [f"title {i}" for i in range(8)]
+    votes = [0] * 8
+
+    forward = build_document(
+        make_product(reviews=reviews, review_titles=titles, helpful_votes=votes)
+    )
+    reversed_ = build_document(
+        make_product(
+            reviews=reviews[::-1],
+            review_titles=titles[::-1],
+            helpful_votes=votes,
+        )
+    )
+    shuffled_idx = [3, 7, 0, 5, 1, 6, 2, 4]
+    shuffled = build_document(
+        make_product(
+            reviews=[reviews[i] for i in shuffled_idx],
+            review_titles=[titles[i] for i in shuffled_idx],
+            helpful_votes=votes,
+        )
+    )
+
+    assert forward == reversed_ == shuffled
+
+
+def test_review_cut_is_stable_when_ties_straddle_the_limit():
+    """The expensive case: which reviews survive `max_reviews` must not vary.
+
+    With more tied reviews than the cap, an unstable order changes *which*
+    reviews reach the corpus, not merely their sequence.
+    """
+    reviews = [f"tied review {i:02d} " + "q" * 40 for i in range(30)]
+    titles = [f"t{i:02d}" for i in range(30)]
+    votes = [0] * 30
+
+    a = build_document(
+        make_product(reviews=reviews, review_titles=titles, helpful_votes=votes),
+        max_reviews=5,
+    )
+    b = build_document(
+        make_product(
+            reviews=reviews[::-1],
+            review_titles=titles[::-1],
+            helpful_votes=votes,
+        ),
+        max_reviews=5,
+    )
+    assert a == b
+
+
+def test_helpful_votes_still_outrank_the_tiebreaker():
+    """Determinism must not cost the ranking that matters.
+
+    The tiebreaker only applies within equal vote counts.
+    """
+    doc = build_document(
+        make_product(
+            reviews=["zzz low votes " + "a" * 40, "aaa high votes " + "b" * 40],
+            review_titles=["zzz", "aaa"],
+            helpful_votes=[1, 99],
+        )
+    )
+    assert doc.index("high votes") < doc.index("low votes")
+
+
 # --- validate_corpus -------------------------------------------------------
 
 

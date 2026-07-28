@@ -11,6 +11,7 @@ from utils import (
     check_fingerprint,
     corpus_content_hash,
     corpus_fingerprint,
+    format_duration,
     meta_url,
     reviews_url,
     validate_categories,
@@ -211,3 +212,31 @@ def test_content_hash_changes_with_content(tmp_path):
 def test_content_hash_returns_none_for_missing_file(tmp_path):
     """A missing corpus disables the check rather than crashing."""
     assert corpus_content_hash(tmp_path / "nope.parquet") is None
+
+
+# --- build timing ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        (8.25, "8.2s"),
+        (59.9, "59.9s"),
+        (60, "1m 00s"),
+        (74, "1m 14s"),
+        (1394, "23m 14s"),
+        (3600, "1h 00m"),
+        (3780, "1h 03m"),
+    ],
+)
+def test_format_duration_picks_readable_units(seconds, expected):
+    """Build stages span seconds to hours, so one unit does not serve all.
+
+    1394 s is the measured embedding time for the current corpus.
+    """
+    assert format_duration(seconds) == expected
+
+
+def test_format_duration_pads_seconds_so_times_align():
+    """Unpadded seconds make a column of timings hard to compare."""
+    assert format_duration(65) == "1m 05s"

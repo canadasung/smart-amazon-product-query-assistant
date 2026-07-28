@@ -1,4 +1,4 @@
-# Ruff configuration only. The project is not a installable package; dependencies
+# Ruff configuration only. The project is not an installable package; dependencies
 # live in environment.yml and requirements.txt.
 #
 # Pinning this matters for reproducibility: without it, different ruff versions
@@ -14,9 +14,22 @@ target-version = "py312"
 select = ["E4", "E7", "E9", "F", "I", "B", "SIM", "UP"]
 
 [tool.ruff.lint.isort]
-# `utils` is our own module, not a third-party package. Without this, ruff sorts
-# it into the third-party block alongside pandas.
-known-first-party = ["utils", "bm25", "semantic", "download_data", "hybrid"]
+# Our own modules live in src/, so ruff would otherwise sort them into the
+# third-party block alongside pandas. Recent ruff versions auto-detect `src/`,
+# but this file exists so results do not depend on a default that may change.
+# Keep in step with `ls src/*.py`.
+known-first-party = [
+    "bm25",
+    "download_data",
+    "evaluate",
+    "hybrid",
+    "llm",
+    "prompts",
+    "rag_pipeline",
+    "semantic",
+    "tools",
+    "utils",
+]
 
 [tool.ruff.format]
 docstring-code-format = true

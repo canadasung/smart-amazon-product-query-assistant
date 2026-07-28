@@ -180,7 +180,7 @@ That is Milestone 2.
 
 | | BM25 | Semantic |
 |---|---|---|
-| Build, 231,568 docs | ~35 s | ~40 min |
+| Build, 231,568 docs | ~35 s | ~25 min |
 | Load | 33 s (rebuilt from 19M tokens) | 1 s (binary read) |
 | Query | 45 to 890 ms | ~5 ms plus encoding |
 | Index size | 200 MB (tokenized corpus) | 339 MB (FAISS) |

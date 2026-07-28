@@ -209,8 +209,47 @@ Brute force sounds slow but is not, at our scale: 231,568 x 384 multiply-adds is
 about 89 million operations, which SIMD hardware does in milliseconds.
 
 FAISS also offers approximate indexes (`IndexIVFFlat`, `IndexHNSW`) that trade
-exactness for speed and are worth it in the millions-of-vectors range. We are
-far below that, so exact search is both simpler and correct.
+exactness for speed.
+
+An earlier version of this document claimed those were "worth it in the
+millions-of-vectors range" and that we were far below it. Measuring it showed
+the speed half of that claim was wrong. Benchmarked on our own 231,568 vectors,
+with the exact index as ground truth and 500 product titles as queries:
+
+| Index | Recall@10 | Query ms | Size MB |
+|---|---|---|---|
+| `IndexFlatIP`, exact, current | 1.000 | 5.49 | 356 |
+| HNSW M=16, efSearch=64 | 0.936 | 0.11 | 389 |
+| HNSW M=32, efSearch=128 | 0.985 | 0.32 | 419 |
+| IVFFlat nlist=481, nprobe=8 | 0.906 | 0.12 | 358 |
+| IVFFlat nlist=481, nprobe=64 | 0.990 | 0.79 | 358 |
+
+**HNSW is 17x faster at 98.5% recall, at our scale.** Approximation is already
+paying off here, well below a million vectors.
+
+We kept exact search anyway, for a different reason than the original one.
+Encoding the query with MiniLM costs **5.51 ms**, almost exactly what the exact
+search costs, so:
+
+| | Encode | Search | Total |
+|---|---|---|---|
+| Exact | 5.51 | 5.49 | **11.0 ms** |
+| HNSW M=32, efSearch=128 | 5.51 | 0.32 | **5.8 ms** |
+
+The 17x becomes **1.9x end to end**, because the encoder becomes the bottleneck
+as soon as search stops being one. Giving up 1.5 percent of recall to save 5 ms
+that no user perceives is a bad trade.
+
+**Where it flips.** Exact search is O(N). At 5.49 ms for 231,568 vectors, 10
+million extrapolates to roughly 237 ms per query, which is visible and 40x the
+encoding cost. HNSW is O(log N) and stays under a millisecond. The crossover is
+somewhere around 1 to 2 million vectors, where exact search stops hiding behind
+the encoder.
+
+Two details from the same run. IVF costs almost nothing in memory (358 MB
+against 356) because it stores only centroids, while HNSW's graph adds 18
+percent. And building either is cheap next to embedding: 6 s for IVF, 35 s for
+HNSW, against 23 minutes to produce the vectors in the first place.
 
 ### 3.5 The truncation limit, which is severe here
 
@@ -262,7 +301,7 @@ BM25. This is the gap an LLM fills in Milestone 2.
 | Handles part numbers | excellent | poor |
 | Reads whole document | yes | first 256 tokens only |
 | Needs training data | no | yes (pretrained) |
-| Build cost, 231K docs | ~30 s | ~40 min |
+| Build cost, 231K docs | ~30 s | ~25 min |
 | Load cost | 8.3 s (rebuild from tokens) | 1.0 s (read binary) |
 | Query cost | 45-80 ms | ~5 ms plus encoding |
 | Tunable knobs | `k1`, `b`, tokenizer | model choice, pooling |
@@ -414,7 +453,10 @@ what the LLM closes in Milestone 2.
 - **Dense vs sparse**: embeddings are dense (all 384 slots used); BM25 is sparse
   (a document touches a few thousand of ~25,000 vocabulary slots).
 - **ANN**: approximate nearest neighbour, trading exactness for speed. We use
-  exact search, so no approximation.
+  exact search. Benchmarked against HNSW and IVF in section 3.4: approximation
+  is faster even here, but the saving disappears behind the query encoder.
+- **Recall@k**: of the k results exact search would return, the share an
+  approximate index also finds. The number that prices an ANN tradeoff.
 - **Pooling**: collapsing per-token vectors into one per-document vector.
 - **Fusion**: combining several ranked lists into one.
 - **RRF**: Reciprocal Rank Fusion, which fuses by rank.
