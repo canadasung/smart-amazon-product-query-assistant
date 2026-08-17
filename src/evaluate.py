@@ -346,11 +346,15 @@ def compare_report(queries, meta, models, prompt=DEFAULT_PROMPT, k=5, n=5):
         "",
         "| Model | Family | Size | Served by |",
         "|---|---|---|---|",
-        "| `llama-3.3-70b-versatile` | Llama 3.3 | 70B | Groq |",
+        "| `openai/gpt-oss-120b` | GPT-OSS | 120B | Groq |",
         "| `openai/gpt-oss-20b` | GPT-OSS | 20B | Groq |",
         "",
-        "Deliberately different families instead of two sizes of one model, so "
-        "the comparison says something about model choice and not only scale.",
+        "Two sizes of one family, so the comparison isolates scale: same "
+        "training recipe, same tokenizer, same output conventions, six times "
+        "the parameters. An earlier run compared `llama-3.3-70b-versatile` "
+        "against GPT-OSS 20B across families; Groq decommissioned that model on "
+        "2026-08-16, and the replacement it recommended made a same-family "
+        "pairing the natural one.",
         "",
         "## Prompt",
         "",

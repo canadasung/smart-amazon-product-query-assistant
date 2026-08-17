@@ -18,14 +18,20 @@ from utils import LLM_LOCAL_MODEL, LLM_MODEL, LLM_NUM_CTX
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
-        ("llama-3.3-70b-versatile", ("groq", "llama-3.3-70b-versatile")),
+        ("openai/gpt-oss-120b", ("groq", "openai/gpt-oss-120b")),
         ("openai/gpt-oss-20b", ("groq", "openai/gpt-oss-20b")),
+        ("qwen/qwen3.6-27b", ("groq", "qwen/qwen3.6-27b")),
+        ("llama-3.3-70b-versatile", ("groq", "llama-3.3-70b-versatile")),
         ("ollama:llama3.1:8b", ("ollama", "llama3.1:8b")),
         ("ollama:granite4.1:8b", ("ollama", "granite4.1:8b")),
     ],
 )
 def test_resolve_provider(model, expected):
-    """Routing is by prefix, and must survive colons inside the model tag."""
+    """Routing is by prefix, and must survive colons inside the model tag.
+
+    A Groq id may contain a slash of its own (``openai/gpt-oss-120b``), which
+    must not be mistaken for a provider prefix. Only ``ollama:`` selects one.
+    """
     assert resolve_provider(model) == expected
 
 

@@ -62,7 +62,7 @@ def resolve_provider(model):
     Parameters
     ----------
     model : str
-        Either a Groq model id such as ``"llama-3.3-70b-versatile"``, or a local
+        Either a Groq model id such as ``"openai/gpt-oss-120b"``, or a local
         model prefixed with ``"ollama:"``.
 
     Returns
@@ -70,10 +70,16 @@ def resolve_provider(model):
     tuple of (str, str)
         ``(provider, model_name)`` where provider is ``"groq"`` or ``"ollama"``.
 
+    Notes
+    -----
+    A Groq id may itself contain a slash, as ``openai/gpt-oss-120b`` does. Only
+    the ``ollama:`` prefix selects a provider; everything else goes to Groq
+    unchanged.
+
     Examples
     --------
-    >>> resolve_provider("llama-3.3-70b-versatile")
-    ('groq', 'llama-3.3-70b-versatile')
+    >>> resolve_provider("openai/gpt-oss-120b")
+    ('groq', 'openai/gpt-oss-120b')
     >>> resolve_provider("ollama:llama3.1:8b")
     ('ollama', 'llama3.1:8b')
     """
